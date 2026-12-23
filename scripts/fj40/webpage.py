@@ -126,11 +126,13 @@ SAME = {      # name on the page: what people type instead
     "hardtop": "hard top", "center arm": "bell crank, bellcrank, idler arm", "relay rod": "center link", "master cylinder": "brake master", "timing gear": "timing chain, timing belt", "tail pipe": "tailpipe",
 }
 
-FINE = r"(seat|jump)_\w+_pad|steering|horn_pad|horn_button|^wheel_(rim|spider|hub|pad)|horn_|insulator_plate|air_cleaner_cap$|headlamp_(rim|lens)|brake_drum|(window|windscreen|glass|door)\w*(seal|gasket|rubber)|bezel"      # meshes in plain sight that must stay smooth
+FINE = r"(seat|jump)_\w+_pad|steering|horn_pad|horn_button|^wheel_(rim|spider|hub|pad)|horn_|insulator_plate|air_cleaner_cap$|exhaust_manifold_casting|headlamp_(rim|lens)|brake_drum|(window|windscreen|glass|door)\w*(seal|gasket|rubber)|bezel"      # meshes in plain sight that must stay smooth
 STEPS = [      # the page's own order: (part, the part whose step it joins); a list makes a step of its own before the named part
     (["trn_vacuum_pipes", "anc_choke_cable", "anc_heater_blower", "anc_fuel_lines"], "body_tub"),      # they hang on the firewall and the inner fenders: nothing may stay in the air
+    ("int_mat_F", "int_pedals"), ("anc_cooling_hoses", "anc_radiator"),      # the pedals and levers stand on the mat, the hoses hang between radiator and engine
     ("anc_emission", "anc_battery"), ("ax_spring_FR", "ax_spring_FL"), ("ax_front_axle", "ax_spring_FL"), ("ax_spring_RL", "ax_rear_axle"), ("ax_spring_RR", "ax_rear_axle"),      # an axle has no hold without its springs
 ]
+ORDER = {"anc_cooling_hoses": -1, "int_mat_F": 1}      # inside a step: -1 leaves first (hoses off, then the radiator), 1 leaves last (the pedals stand on the mat)
 STANDS = ("wheel_FL", ((0.72, -0.335), (0.72, 0.335), (1.56, -0.335), (1.56, 0.335)))      # from this step on the frame rests on axle stands, as in the video
 
 def _both(d):      # the same on the right-hand side

@@ -213,6 +213,7 @@ for act in acts:
             q = n.QF
             asm.append(dict(k=n.key, l=W.label(n.key, n.label), h=W.words(n.key), g=n.group, p=kid[n.parent.key] if n.parent else -1, info=info, c=W.code(n.key), w=W.note(n.key), n=len(n.meshes), o=r4(n.c0),
                             x=r4(off.get(n.key, (0, 0, 0))), d=r4(n.out) if n.out is not None else [0, 0, 1], f=r4(n.PF), q=[round(q.x, 5), round(q.y, 5), round(q.z, 5), round(q.w, 5)], s=act_i))
+            if n.key in getattr(W, "ORDER", {}): asm[-1]["j"] = W.ORDER[n.key]
 assert [x["k"] for x in asm] == keys
 raw = b"".join(buf)
 # the file holds differences from vertex to vertex, low and high bytes apart: gzip packs that far better (unpack() in the page undoes it)

@@ -20,12 +20,12 @@ def swap(s, a, b):
 
 src = rd(SRC, "index.html").decode()
 three = put("three.js", rd(VEN, "three.module.min.js"))
-orbit, room = (put(n, re.sub(r"from 'three'", "from '%s'" % three, rd(VEN, n).decode())) for n in ("OrbitControls.js", "RoomEnvironment.js"))
+orbit = put("OrbitControls.js", re.sub(r"from 'three'", "from '%s'" % three, rd(VEN, "OrbitControls.js").decode()))
 car = json.loads(rd(SRC, "car.json"))
 for p in car["parts"]: p.pop("f0", None)
 cj, cb = put("fj40.json", json.dumps(car, separators=(",", ":"), ensure_ascii=False)), put("fj40.bin", rd(SRC, "car.bin"))
 js = re.search(r'<script type="module">\n(.*?)</script>', src, re.S).group(1)
-for a, b in (('import("three")', 'import("%s")' % three), ('"three/addons/controls/OrbitControls.js"', '"%s"' % orbit), ('"three/addons/environments/RoomEnvironment.js"', '"%s"' % room),
+for a, b in (('import("three")', 'import("%s")' % three), ('"three/addons/controls/OrbitControls.js"', '"%s"' % orbit),
              ('get("car.json")', 'get("%s")' % cj), ('get("car.bin")', 'get("%s")' % cb)): js = swap(js, a, b)
 app = put("app.js", js)
 face = "".join("@font-face{font-family:Barlow;font-weight:%d;font-display:swap;src:url(%s) format('woff2')}\n" % (w, put("barlow-%d.woff2" % w, rd(VEN, "barlow-latin-%d-normal.woff2" % w))) for w in (400, 500, 600))

@@ -1764,11 +1764,12 @@ def build_door(sy, sn, side_):
     # rubber round the door's edge, on its inner face (67861/67862)
     ws = Asm(f"body_door_seal_{sn}", f"Door weatherstrip, {side_}", G, parent=a, out=(0, -sy, 0))
     Yd = lambda d: sy * (YB - DT - d)
-    so = lib.fillet2d([(X_D0 + 0.002, Z_D0 + 0.002, R_DOOR), (X_D1 - 0.002, Z_D0 + 0.002, R_DOOR), (X_D1 - 0.002, zw, 0), (X_D0 + 0.002, zw, 0)], n=10)
+    lip = 0.0033                                              # the rubber reaches across the joint, so that no light comes through it
+    so = lib.fillet2d([(X_D0 - lip, Z_D0 - lip, R_DOOR + lip), (X_D1 + lip, Z_D0 - lip, R_DOOR + lip), (X_D1 + lip, zw, 0), (X_D0 - lip, zw, 0)], n=10)
     si = lib.fillet2d([(X_D0 + 0.016, Z_D0 + 0.016, R_DOOR - 0.014), (X_D1 - 0.016, Z_D0 + 0.016, R_DOOR - 0.014), (X_D1 - 0.016, zw, 0), (X_D0 + 0.016, zw, 0)], n=10)
     cutu = lambda q: q[-1:] + q[:-1]                          # starts at the upper front corner, runs round the bottom
     lib.prism(f"door_seal_lower_{sn}", cutu(so) + list(reversed(cutu(si))), "XZ", Yd(0.006), Yd(0.0), mat="rubber", asm=ws, bevel=0.0015)
-    fo = [(X_D0 + 0.002, zw), (xdf(zt - 0.002) + 0.002, zt - 0.002), (X_D1 - JOG - 0.002, zt - 0.002), (X_D1 - JOG - 0.002, zw + 0.056), (X_D1 - 0.002, zw + 0.026), (X_D1 - 0.002, zw)]
+    fo = [(X_D0 - lip, zw), (xdf(zt + lip) - lip, zt + lip), (X_D1 - JOG + lip, zt + lip), (X_D1 - JOG + lip, zw + 0.058), (X_D1 + lip, zw + 0.028), (X_D1 + lip, zw)]
     fi = [(X_D0 + 0.016, zw), (xdf(zt - 0.016) + 0.016, zt - 0.016), (X_D1 - JOG - 0.016, zt - 0.016), (X_D1 - JOG - 0.016, zw + 0.050), (X_D1 - 0.016, zw + 0.020), (X_D1 - 0.016, zw)]
     lib.prism(f"door_seal_upper_{sn}", fo + list(reversed(fi)), "XZ", Y(0.040), Y(0.034), mat="rubber", asm=ws, bevel=0.0015)
 

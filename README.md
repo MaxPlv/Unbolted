@@ -17,5 +17,6 @@
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P scripts/build.py -- --car fj40 --out build/fj40_web.blend
 /Applications/Blender.app/Contents/MacOS/Blender -b build/fj40_web.blend --factory-startup -P scripts/web_export.py -- --out web/fj40 --tris 700000 --fine 0.003
 .venv/bin/python scripts/web_pack.py web/fj40
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P scripts/web_shade.py -- web/fj40   # затенение щелей, всегда после web_pack
 scripts/web_deploy.sh        # собирает web/unbolted/public и выкладывает: сначала файлы, через минуту страницу
 ```

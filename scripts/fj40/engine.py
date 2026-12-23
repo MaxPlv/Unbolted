@@ -470,6 +470,28 @@ def stub(name, root, end, r, mat, bead=True, hollow=True):
     return p
 
 
+def cast(obs, voxel=0.0022, it=10):
+    """Parts of one casting melted together: the joints get the soft radii of a casting instead of the edge of a weld."""
+    ob = lib.join("cast", obs)
+    ob.modifiers.clear()
+    me, slot = ob.data, ob.data.materials[0]
+    m = ob.modifiers.new("R", "REMESH")
+    m.mode, m.voxel_size, m.use_smooth_shade = "VOXEL", voxel, True
+    q = ob.modifiers.new("S", "SMOOTH")
+    q.factor, q.iterations = 0.5, it
+    dg = bpy.context.evaluated_depsgraph_get()
+    dg.update()
+    new = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    ob.modifiers.clear()
+    ob.data = new
+    bpy.data.meshes.remove(me)
+    new.materials.clear()
+    new.materials.append(slot)
+    new.polygons.foreach_set("material_index", [0] * len(new.polygons))
+    new.shade_smooth()
+    return ob
+
+
 def J(name, obs, asm):
     return lib.join(name, [o for o in obs if o is not None], asm=asm)
 
@@ -1561,25 +1583,29 @@ def _manifolds(E):
     MAT = "eng_exh_iron"
     ey, ez, er = -0.152, 0.785, 0.024
     ox, oy, oz = EXH_OUT
-    p = [lib.tube("em", [(EX_X[0], ey, ez), (EX_X[3], ey, ez)], er, seg=24, mat=MAT)]
+    c, p = [], []                                       # c: melted into one casting (three pieces in the car, 17104), p: machined faces and the slip joints
+    c.append(lib.tube("em", [(EX_X[0], ey, ez), (EX_X[3], ey, ez)], er, seg=24, mat=MAT))
     for x, r in zip(EX_X, EX_R):
-        p.append(lib.tube("em", [(x, yf - 0.002, ZP), (x, -0.134, ZP - 0.004), (x, ey, ZP - 0.036),
+        c.append(lib.tube("em", [(x, yf - 0.002, ZP), (x, -0.134, ZP - 0.004), (x, ey, ZP - 0.036),
                                  (x, ey, ez)], r, seg=18, fillet=0.030, fillet_n=7, mat=MAT))
+        c.append(lib.prism("em", lib.rect2d(x - r - 0.004, x + r + 0.004, ZP - 0.026, ZP + 0.026, 0.010), "XZ", yf - 0.013, yf - 0.002, mat=MAT, bevel=0.0))
         p.append(lib.prism("em", lib.rect2d(x - r - 0.005, x + r + 0.005, ZP - 0.027, ZP + 0.027,
                                             0.010), "XZ", yf - 0.010, yf, mat=MAT, bevel=0.0015))
     for x in (EX_X[0], EX_X[3]):
-        p.append(lib.sphere("em", (x, ey, ez), er, seg=24, rings=12, mat=MAT))
+        c.append(lib.sphere("em", (x, ey, ez), er, seg=24, rings=12, mat=MAT))
     for x in (-0.062, 0.362):                       # slip joints between the three pieces
         p.append(lib.ring("em", (x - 0.013, ey, ez), (x + 0.013, ey, ez), 0.0295, er - 0.001, mat=MAT, seg=28))
     # heat riser box up to the underside of the inlet manifold
-    p.append(lib.prism("em", lib.rect2d(cx - 0.046, cx + 0.046, cy - 0.028, ey + 0.012, 0.012), "XY", 0.776,
+    c.append(lib.prism("em", lib.rect2d(cx - 0.046, cx + 0.046, cy - 0.028, ey + 0.012, 0.012), "XY", 0.776,
                        0.898, mat=MAT, bevel=0.004, bevel_seg=3))
     p.append(lib.prism("em", lib.rect2d(cx - 0.052, cx + 0.052, cy - 0.032, cy + 0.032, 0.012), "XY", 0.8915,
                        0.902, mat=MAT, bevel=0.0015))
     neck = lib.tube("em", [(ox, ey, ez), (ox, -0.196, 0.740), (ox, oy, 0.700), (ox, oy, oz + 0.001)],
                     0.025, seg=24, fillet=0.030, fillet_n=7, mat=MAT)
-    lib.boolean_cut(neck, [lib.cyl("c", (ox, oy, oz - 0.02), (ox, oy, oz + 0.065), 0.0195, seg=24)])
-    p.append(neck)
+    c.append(neck)
+    body = cast(c)
+    lib.boolean_cut(body, [lib.cyl("c", (ox, oy, oz - 0.02), (ox, oy, oz + 0.065), 0.0195, seg=24)])
+    p.append(body)
     lobes = [(ox + 0.041 * math.cos(a), oy + 0.041 * math.sin(a))
              for a in [math.radians(v) for v in (90, 210, 330)]]
     p.append(lib.prism("em", hull([(ox, oy, 0.036)] + [(lx, ly_, 0.011) for (lx, ly_) in lobes],

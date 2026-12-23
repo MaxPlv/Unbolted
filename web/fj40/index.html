@@ -191,6 +191,12 @@ function unpack(b, car) {
     for (let i = 0, top = 0; i < ni; i++) { const k = top - (b[at + i] | b[at + ni + i] << 8 | b[at + 2 * ni + i] << 16); t[i] = k; if (k === top) top++; }
     at += ni * 3;
   }
+  if (car.shade) for (const [pi, , nv, , ap, an] of car.blocks) {     // light at every vertex (web_shade.py), in the fourth, empty places: the part alone, in its unit, in the car
+    const p = new Uint16Array(out, ap, nv * 4), n = new Int8Array(out, an, nv * 4);
+    for (let i = 0, x = 0; i < nv; i++) { x = (x + b[at++]) & 255; p[i * 4 + 3] = pi | x << 9; }
+    for (let i = 0, x = 0; i < nv; i++) { x = (x + b[at++]) & 255; p[i * 4 + 3] |= (x & 7) << 13; n[i * 4 + 3] = x >> 3; }
+    for (let i = 0, x = 0; i < nv; i++) { x = (x + b[at++]) & 255; n[i * 4 + 3] |= x << 1; }
+  }
   if (at !== b.length) throw new Error("size");
   return out;
 }
@@ -206,9 +212,9 @@ async function start() {
     const r = await fetch(url, {cache:"reload"}); if (!r.ok) throw new Error(r.status); return r;
   };
   const files = [get("car.json"), get("car.bin")]; files.forEach(f => f.catch(() => {}));
-  let T, OrbitControls, RoomEnvironment;
+  let T, OrbitControls;
   try {
-    [T, {OrbitControls}, {RoomEnvironment}] = await Promise.all([import("three"), import("three/addons/controls/OrbitControls.js"), import("three/addons/environments/RoomEnvironment.js")]);
+    [T, {OrbitControls}] = await Promise.all([import("three"), import("three/addons/controls/OrbitControls.js")]);
   } catch (e) { return fail("The 3D library did not load. Check the connection.", true); }
 
   // ---------------------------------------------------------------- data
@@ -239,29 +245,54 @@ async function start() {
   gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.shadowMap.autoUpdate = false;
 
   const scene = new T.Scene();
+  // a photo studio around the car, drawn once into the reflections: pale walls, a dark floor, long soft lamps along the car
+  const studio = new T.Scene(), lamp = (x, y, z, w, h, k) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({color:new T.Color(k, k, k), side:T.DoubleSide})); m.position.set(x, y, z); m.lookAt(0, 0, 0); studio.add(m); };
+  studio.add(new T.Mesh(new T.SphereGeometry(20, 48, 32), new T.ShaderMaterial({side:T.BackSide, vertexShader:"varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+    fragmentShader:"varying vec3 d; void main() { float y = normalize(d).y; vec3 c = mix(vec3(.80, .83, .86), vec3(.30, .32, .35), smoothstep(.05, .75, y)); c = mix(vec3(.20, .20, .195), c, smoothstep(-.12, .03, y)); gl_FragColor = vec4(c, 1.); }"})));
+  lamp(0, 9, 0, 13, 3.4, 7); lamp(0, 6.5, 8.5, 15, 1.5, 8); lamp(0, 6.5, -8.5, 15, 1.5, 7); lamp(-10, 5, 0, 7, 2, 4); lamp(10, 5, 0, 7, 2, 4);
   const pm = new T.PMREMGenerator(gl);
-  scene.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture; scene.environmentIntensity = 0.85;
+  scene.environment = pm.fromScene(studio, 0.012, 0.1, 50).texture; scene.environmentIntensity = 0.92; pm.dispose();
   const cam = new T.PerspectiveCamera(32, 1, 0.05, 200);
   const ctl = new OrbitControls(cam, canvas);
   ctl.enableDamping = !calm.matches; ctl.dampingFactor = 0.12; ctl.maxPolarAngle = Math.PI * 0.98; ctl.minDistance = 0.15; ctl.maxDistance = 90; ctl.zoomToCursor = true;
-  const sun = new T.DirectionalLight(0xffffff, 2.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.012;
-  const fill = new T.DirectionalLight(0xdfe9ff, 1.15); fill.position.set(6, 3, -5);
-  const rim = new T.DirectionalLight(0xffffff, 0.8); rim.position.set(7, 2.5, 4); scene.add(rim); rim.layers.enable(1);      // the back of the car is not left flat
+  const sun = new T.DirectionalLight(0xfffaf2, 2.0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.012;
+  const fill = new T.DirectionalLight(0xdfe9ff, 0.55); fill.position.set(6, 3, -5);
+  const rim = new T.DirectionalLight(0xffffff, 0.45); rim.position.set(7, 2.5, 4); scene.add(rim); rim.layers.enable(1);      // the back of the car is not left flat
   scene.add(sun, sun.target, fill); sun.layers.enable(1); fill.layers.enable(1);      // layer 1: the chosen part, layer 2: whatever is not glass
   const floor = new T.Mesh(new T.PlaneGeometry(80, 80), new T.ShadowMaterial({opacity:0.32}));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; floor.raycast = () => {}; scene.add(floor);
   const world = new T.Group(); world.rotation.x = -Math.PI / 2; scene.add(world);     // the model has Z up
+  scene.matrixAutoUpdate = false; world.updateMatrixWorld = f => { if (f) T.Object3D.prototype.updateMatrixWorld.call(world, true); };      // 1800 places are worked out when a part moves, not in every frame
 
   // ---------------------------------------------------------------- materials
+  // how closed in every point is, mixed in the vertex shader from three stored values; "near" says how much of its unit and of the car still stands by a part
+  const near = new T.DataTexture(new Uint8Array(2048).fill(255), 512, 1), uNear = {value:near};
+  const shaded = (m, much = 1) => {
+    if (!car.shade || m.transparent) return m;
+    m.onBeforeCompile = o => {
+      o.uniforms.uNear = uNear;
+      o.vertexShader = o.vertexShader.replace("#include <common>", "#include <common>\nattribute float aOwn; attribute float aCar; uniform sampler2D uNear; varying float vOpen;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nint q = int(aOwn + .5), e = int(aCar + .5); vec2 by = texelFetch(uNear, ivec2(q & 511, 0), 0).rg; vOpen = mix(mix(float(q >> 9 & 15), float(q >> 13 | (e & 1) << 3), by.r), float(e >> 1), by.g) / 15.;");
+      o.fragmentShader = o.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vOpen;")
+        .replace("#include <aomap_fragment>", `
+          float open = mix(1., clamp(vOpen, 0., 1.), ${much.toFixed(2)}); vec3 tint = max(vec3(open), ((open * (2.0404 * diffuseColor.rgb - .3324) + (-4.7951 * diffuseColor.rgb + .6417)) * open + (2.7552 * diffuseColor.rgb + .6903)) * open);   // light walls light each other
+          reflectedLight.indirectDiffuse *= tint; reflectedLight.directDiffuse *= mix(vec3(1.), tint, .6); reflectedLight.directSpecular *= mix(.25, 1., open);
+          float so = computeSpecularOcclusion(saturate(dot(geometryNormal, geometryViewDir)), open, material.roughness); reflectedLight.indirectSpecular *= so;
+          #ifdef USE_CLEARCOAT
+            clearcoatSpecularIndirect *= so; clearcoatSpecularDirect *= .3 * open;                       // the studio's lamps shine in the lacquer, not the bare spot of the sun
+          #endif`);
+    };
+    m.customProgramCacheKey = () => "open" + much; return m;
+  };
   const mats = car.mats.map(m => {
     const c = m.linked ? [0.016, 0.016, 0.017] : m.c, o = {color:new T.Color().setRGB(...c), metalness:m.m, roughness:m.linked ? 0.85 : Math.max(m.r, 0.04)};
     if (m.glass) return new T.MeshStandardMaterial({color:new T.Color().setRGB(0.55, 0.68, 0.66), metalness:0, roughness:0.05, transparent:true, opacity:0.2, depthWrite:false, side:T.DoubleSide});
     if (m.t > 0.4) return new T.MeshStandardMaterial({...o, transparent:true, opacity:m.n === "lamp_clear" ? 0.32 : 0.82, depthWrite:m.n !== "lamp_clear"});
-    if (m.k >= 0.6) return new T.MeshPhysicalMaterial({...o, clearcoat:m.k * 0.8, clearcoatRoughness:0.08});
+    if (m.k >= 0.6) return new T.MeshPhysicalMaterial({...o, clearcoat:m.k * 0.8, clearcoatRoughness:0.05});
     return new T.MeshStandardMaterial(o);
-  });
+  }).map(m => shaded(m));
   const lit = [];
-  const glow = i => lit[i] ||= (() => { const m = mats[i].clone(); m.color.lerp(new T.Color(0xe4560f), 0.82); m.metalness *= 0.25; m.roughness = Math.max(m.roughness, 0.35); m.emissive = new T.Color(0xc23c04); m.emissiveIntensity = 0.16; if (m.transparent) m.opacity = Math.max(m.opacity, 0.45); return m; })();
+  const glow = i => lit[i] ||= (() => { const m = mats[i].clone(); m.color.lerp(new T.Color(0xe4560f), 0.82); m.metalness *= 0.25; m.roughness = Math.max(m.roughness, 0.35); m.emissive = new T.Color(0xc23c04); m.emissiveIntensity = 0.16; if (m.transparent) m.opacity = Math.max(m.opacity, 0.45); return shaded(m, 0.35); })();
 
   // ---------------------------------------------------------------- parts
   const P = car.parts, N = P.length, byKey = {};
@@ -269,7 +300,7 @@ async function start() {
   P.forEach(p => { p.up = p.p < 0 ? null : P[p.p]; if (p.up) p.up.kids.push(p); });
   P.forEach(p => { p.root = p; while (p.root.up) p.root = p.root.up; });
   const tree = p => [p, ...p.kids.flatMap(tree)];
-  const steps = []; P.forEach(p => { if (!p.up) (steps[p.s] ||= []).push(p); });
+  const steps = []; P.forEach(p => { if (!p.up) (steps[p.s] ||= []).push(p); }); steps.forEach(l => l.sort((a, b) => (a.j || 0) - (b.j || 0)));
   const S = steps.length;
   steps.forEach(l => l.forEach((r, j) => { const t = tree(r); t.forEach((p, m) => { p.late = (l.length > 1 ? 0.45 * j / (l.length - 1) : 0); p.lag = t.length > 1 ? 0.12 * m / (t.length - 1) : 0; }); }));
   P.forEach(p => {
@@ -277,14 +308,17 @@ async function start() {
     p.O = new T.Vector3(...p.o); p.X = new T.Vector3(...p.x); p.D = new T.Vector3(...p.d); p.F = new T.Vector3(...p.f); p.Q = new T.Quaternion(...p.q); p.e = 0; p.eTo = 0;
     const r = p.root.r || [...p.root.d.map(x => x * 0.35), 0.3]; p.V = new T.Vector3(r[0], r[1], r[2]); p.H = r[3];      // the way out, and how high over the car (web_pack.py)
   });
-  for (const [pi, mi, nv, ni, ap, an, ai, big, lo, sc] of car.blocks) {
-    const p = P[pi], g = new T.BufferGeometry();
-    g.setAttribute("position", new T.InterleavedBufferAttribute(new T.InterleavedBuffer(new Uint16Array(raw, ap, nv * 4), 4), 3, 0, false));
-    g.setAttribute("normal", new T.InterleavedBufferAttribute(new T.InterleavedBuffer(new Int8Array(raw, an, nv * 4), 4), 3, 0, true));
+  const closed = new Set(car.in), inner = [];                      // blocks that nobody sees while their unit is together are not drawn
+  for (const [bi, [pi, mi, nv, ni, ap, an, ai, big, lo, sc]] of car.blocks.entries()) {
+    const p = P[pi], g = new T.BufferGeometry(), vp = new T.InterleavedBuffer(new Uint16Array(raw, ap, nv * 4), 4), vn = new T.InterleavedBuffer(new Int8Array(raw, an, nv * 4), 4);
+    g.setAttribute("position", new T.InterleavedBufferAttribute(vp, 3, 0, false));
+    g.setAttribute("normal", new T.InterleavedBufferAttribute(vn, 3, 0, true));
+    if (car.shade) { g.setAttribute("aOwn", new T.InterleavedBufferAttribute(vp, 1, 3, false)); g.setAttribute("aCar", new T.InterleavedBufferAttribute(vn, 1, 3, false)); }
     g.setIndex(new T.BufferAttribute(big ? new Uint32Array(raw, ai, ni) : new Uint16Array(raw, ai, ni), 1));
     g.computeBoundingBox(); g.computeBoundingSphere();
     const m = new T.Mesh(g, mats[mi]); m.position.set(...lo); m.scale.setScalar(sc); m.matrixAutoUpdate = false; m.updateMatrix();
-    m.castShadow = !mats[mi].transparent; m.receiveShadow = !small.matches; m.userData = {p, mi}; if (!mats[mi].transparent) m.layers.enable(2); p.node.add(m); p.mesh.push(m);
+    if (closed.has(bi)) inner.push(m);
+    m.castShadow = !mats[mi].transparent && g.boundingSphere.radius * sc > 0.012; m.receiveShadow = !small.matches; m.userData = {p, mi}; if (!mats[mi].transparent) m.layers.enable(2); p.node.add(m); p.mesh.push(m);
     for (let k = 0; k < 3; k++) { p.lo[k] = Math.min(p.lo[k], lo[k] + g.boundingBox.min.getComponent(k) * sc); p.hi[k] = Math.max(p.hi[k], lo[k] + g.boundingBox.max.getComponent(k) * sc); }
   }
   raw = null;
@@ -319,6 +353,15 @@ async function start() {
       g.position.copy(b); g.quaternion.slerpQuaternions(I, p.Q, go);
     }
     const inSolo = solo && new Set(tree(around || solo));
+    if (car.shade) {                                               // a neighbour that has left, or stands off, shades no more
+      if (!solo) P.forEach(p => { const u = clamp((v - p.root.s) * 1.45 - p.root.late); p.gone = clamp(u * 6); p.lone = clamp(u * 2.5 - 1); });      // on the floor the unit's parts lie apart
+      for (const p of P) {
+        let car_ = 0, unit = solo ? 1 : 1 - p.lone; if (!solo) for (const [j, w] of p.near) car_ += w * (1 - Math.max(p.gone, P[j].gone));
+        if (solo) { if (p === (around || solo) && !p.e) unit = p.up ? 0 : 1; for (let c = p; c !== solo && c; c = c.up) if (c.up) unit = Math.min(unit, 1 - clamp(c.up.e * 3)); if (p.e) unit = Math.min(unit, 1 - clamp(p.e * 3)); }
+        near.image.data[p.i * 4] = 255 * unit; near.image.data[p.i * 4 + 1] = 255 * clamp(car_);
+      }
+      near.needsUpdate = true;
+    }
     for (const p of P) p.node.visible = inSolo ? inSolo.has(p) : !hidden.has(p);
     if (car.stands) { const k = Math.min(ease((v - car.stands.s + 0.75) / 0.4), 1 - ease((v - S + 1) / 0.3)); stands.visible = !solo && k > 0; stands.scale.set(1, 1, Math.max(k, 0.01)); }
     world.updateMatrixWorld(true);
@@ -383,6 +426,7 @@ async function start() {
   // how much of a part can be seen from a place: 0 to 1, counted on a small hidden picture
   const eye = new T.PerspectiveCamera(32, 1, 0.02, 60), spot = new T.WebGLRenderTarget(96, 96), px = new Uint8Array(96 * 96 * 4), inkA = new T.MeshBasicMaterial({color:0x000000}), inkB = new T.MeshBasicMaterial({color:0xffffff, side:T.DoubleSide});
   function seen(p, dir) {
+    inner.forEach(m => { m.visible = true; });
     const {c, far} = bounds(tree(p), dir), count = () => { gl.readRenderTargetPixels(spot, 0, 0, 96, 96, px); let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] > 128) n++; return n; };
     const on = tree(p).flatMap(q => q.mesh); on.forEach(m => m.layers.enable(3));
     eye.position.copy(c).addScaledVector(dir, far * 1.35); eye.lookAt(c); eye.updateMatrixWorld();
@@ -667,7 +711,7 @@ async function start() {
   // ---------------------------------------------------------------- the picture
   const sheet = new T.Scene(), flat = new T.Camera(), haze = new T.MeshBasicMaterial({transparent:true, opacity:0.62, depthTest:false, depthWrite:false, toneMapped:false}); sheet.add(new T.Mesh(new T.PlaneGeometry(2, 2), haze));
   function draw(d) {
-    slice = 0;
+    slice = 0; const open = !!solo || veil; if (inner.length && inner[0].visible !== open) inner.forEach(m => { m.visible = open; });
     if (!veil) return gl.render(scene, cam);
     // everything pale, cut open in front of the chosen part when the camera is close, then the part itself on top
     const {r} = bounds(tree(sel || solo)), near = cam.near;
@@ -677,8 +721,32 @@ async function start() {
     gl.autoClear = false; gl.render(sheet, flat); gl.clearDepth(); cam.layers.set(1); gl.render(scene, cam); cam.layers.set(0); gl.autoClear = true;
   }
 
+  // ---------------------------------------------------------------- the still picture
+  // once nothing moves, the same view is drawn a few more times, each time a hair aside and with the lamp a little elsewhere, and the
+  // pictures are averaged: soft shadows and clean edges that cost nothing while the car turns
+  const SHOTS = small.matches ? 14 : 24, away0 = new T.Vector3(), sideA = new T.Vector3(), sideB = new T.Vector3();
+  let shots = SHOTS, sum = null, one = null, slow = 0;
+  const pass = f => new T.ShaderMaterial({uniforms:{t:{value:null}}, vertexShader:"varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader:f, depthTest:false, depthWrite:false, transparent:true});
+  const add = pass("uniform sampler2D t; varying vec2 u; void main() { gl_FragColor = texture2D(t, u); }"), show = add.clone(), board = new T.Mesh(new T.PlaneGeometry(2, 2), add), wall = new T.Scene(); board.frustumCulled = false; wall.add(board);
+  add.blending = T.CustomBlending; add.blendSrc = T.ConstantAlphaFactor; add.blendDst = T.OneMinusConstantAlphaFactor; show.blending = T.NoBlending;
+  function better(d) {
+    const w = canvas.width, h = canvas.height, n = shots++, r = (k, b) => { let f = 1, x = 0; for (; k > 0; k = Math.floor(k / b)) { f /= b; x += f * (k % b); } return x; };
+    if (!sum || sum.width !== w || sum.height !== h) { sum?.dispose(); one?.dispose(); sum = new T.WebGLRenderTarget(w, h, {type:T.HalfFloatType, depthBuffer:false, minFilter:T.NearestFilter, magFilter:T.NearestFilter}); one = new T.FramebufferTexture(w, h); }
+    // the lamp: mostly a small disc, every third time a wide one
+    away0.copy(sun.position); const l = away0.distanceTo(sun.target.position), a1 = 2 * Math.PI * r(n, 3), a2 = n ? Math.sqrt(r(n, 5)) * l * (n % 3 === 2 ? 0.26 : 0.06) : 0;
+    sideA.copy(away0).sub(sun.target.position).normalize(); sideB.crossVectors(sideA, UP).normalize(); sideA.cross(sideB);
+    sun.position.addScaledVector(sideA, Math.cos(a1) * a2).addScaledVector(sideB, Math.sin(a1) * a2); gl.shadowMap.needsUpdate = true;
+    const px = size.w / w; cam.setViewOffset(size.w, size.h, shift.x + (n ? r(n, 2) - 0.5 : 0) * px, shift.y + (n ? r(n, 3) - 0.5 : 0) * px, size.w, size.h);
+    draw(d); gl.copyFramebufferToTexture(one);
+    const auto = gl.autoClear; gl.autoClear = false; gl.shadowMap.needsUpdate = false;
+    board.material = add; add.uniforms.t.value = one; add.blendAlpha = 1 / (n + 1); gl.setRenderTarget(sum); gl.render(wall, flat);
+    board.material = show; show.uniforms.t.value = sum.texture; gl.setRenderTarget(null); gl.render(wall, flat); gl.autoClear = auto;
+    sun.position.copy(away0); cam.setViewOffset(size.w, size.h, shift.x, shift.y, size.w, size.h); if (shots === SHOTS) gl.shadowMap.needsUpdate = true;
+  }
+
   // ---------------------------------------------------------------- loop: draws only when something changes
-  let t0 = performance.now();
+  let t0 = performance.now(), was = t0;
+  const SHOTS_OFF = () => { shots = SHOTS; };                      // too slow a device: leave it at what is there
   function tick(t) {
     requestAnimationFrame(tick);
     const dt = Math.min(0.05, (t - t0) / 1000); t0 = t;
@@ -697,7 +765,10 @@ async function start() {
     if (shift.x !== shift.X || shift.y !== shift.Y) { centre(calm.matches); dirty = true; }
     if (dirty) { const d = cam.position.distanceTo(ctl.target); cam.near = Math.max(0.01, d * 0.02); cam.far = d * 12 + 40; cam.updateProjectionMatrix();
       floor.material.opacity = +getComputedStyle(document.documentElement).getPropertyValue("--shade") || 0.26;
-      draw(d); dirty = false; }
+      if (shots && shots < SHOTS) gl.shadowMap.needsUpdate = true;      // the lamp back in its place
+      draw(d); dirty = false; shots = 0; slow = 0; }
+    else if (shots < SHOTS && !pointers) { if (shots > 1 && t - was > 90 && ++slow > 2) SHOTS_OFF(); else better(cam.position.distanceTo(ctl.target)); }
+    was = t;
   }
   new ResizeObserver(resize).observe($("card"));
   $("sub").textContent = `1977, US market, 2F engine, ${N} parts`;
@@ -706,7 +777,7 @@ async function start() {
   const go2 = () => { const k = decodeURIComponent(location.hash.slice(1)); if (byKey[k] && byKey[k] !== sel) pick(byKey[k], true); };
   addEventListener("hashchange", go2); go2();
   requestAnimationFrame(tick);
-  window.fj40 = {alone:k => { enter(byKey[k]); pick(null); }, look:(k, turn, up, far = 1) => { turn *= Math.PI / 180; up *= Math.PI / 180; frame(tree(byKey[k]), new T.Vector3(Math.cos(turn) * Math.cos(up), Math.sin(up), -Math.sin(turn) * Math.cos(up)), true, far); }, at:x => { v = vTo = x; words(); dirty = posed = true; }, pick:k => pick(byKey[k], true), go, search:q => search(q).hit.slice(0, 5).map(p => p.l), seen:k => seen(byKey[k], facing(byKey[k])), state:() => ({v, vTo, sel:sel && sel.k, solo:solo && solo.k, veil, around:around && around.k, d:cam.position.distanceTo(ctl.target), draws:gl.info.render.calls, tris:gl.info.render.triangles})};
+  window.fj40 = {bench:(n = 60) => { const g = gl.getContext(), one = new Uint8Array(4), d = cam.position.distanceTo(ctl.target), run = k => { const t = performance.now(); for (let i = 0; i < k; i++) { cam.position.applyAxisAngle(UP, 0.02); cam.lookAt(ctl.target); draw(d); } g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, one); return (performance.now() - t) / k; }; run(20); const all = Array.from({length:n / 10}, () => run(10)).sort((a, b) => a - b); return {best:+all[0].toFixed(2), middle:+all[all.length >> 1].toFixed(2), draws:gl.info.render.calls, tris:gl.info.render.triangles}; }, alone:k => { enter(byKey[k]); pick(null); }, look:(k, turn, up, far = 1) => { turn *= Math.PI / 180; up *= Math.PI / 180; frame(tree(byKey[k]), new T.Vector3(Math.cos(turn) * Math.cos(up), Math.sin(up), -Math.sin(turn) * Math.cos(up)), true, far); }, at:x => { v = vTo = x; words(); dirty = posed = true; }, pick:k => pick(byKey[k], true), go, search:q => search(q).hit.slice(0, 5).map(p => p.l), seen:k => seen(byKey[k], facing(byKey[k])), state:() => ({shots, v, vTo, sel:sel && sel.k, solo:solo && solo.k, veil, around:around && around.k, d:cam.position.distanceTo(ctl.target), draws:gl.info.render.calls, tris:gl.info.render.triangles})};
 }
 start();
 </script>
