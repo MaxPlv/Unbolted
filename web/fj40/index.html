@@ -290,7 +290,7 @@ async function start() {
     if (m.t > 0.4) return new T.MeshStandardMaterial({...o, transparent:true, opacity:m.n === "lamp_clear" ? 0.32 : 0.82, depthWrite:m.n !== "lamp_clear"});
     if (m.k >= 0.6) return new T.MeshPhysicalMaterial({...o, clearcoat:m.k * 0.8, clearcoatRoughness:0.05});
     return new T.MeshStandardMaterial(o);
-  }).map(m => shaded(m));
+  }).map(m => { const c = m.color, y = 0.21 * c.r + 0.72 * c.g + 0.07 * c.b; return shaded(m, +(0.5 + 0.5 * clamp((y - 0.02) / 0.13)).toFixed(1)); });      // black parts take less shade, or their relief is lost
   const lit = [];
   const glow = i => lit[i] ||= (() => { const m = mats[i].clone(); m.color.lerp(new T.Color(0xe4560f), 0.82); m.metalness *= 0.25; m.roughness = Math.max(m.roughness, 0.35); m.emissive = new T.Color(0xc23c04); m.emissiveIntensity = 0.16; if (m.transparent) m.opacity = Math.max(m.opacity, 0.45); return shaded(m, 0.35); })();
 
