@@ -26,7 +26,7 @@ for p in car["parts"]: p.pop("f0", None)
 cj, cb = put("fj40.json", json.dumps(car, separators=(",", ":"), ensure_ascii=False)), put("fj40.bin", rd(SRC, "car.bin"))
 js = re.search(r'<script type="module">\n(.*?)</script>', src, re.S).group(1)
 for a, b in (('import("three")', 'import("%s")' % three), ('"three/addons/controls/OrbitControls.js"', '"%s"' % orbit), ('"three/addons/environments/RoomEnvironment.js"', '"%s"' % room),
-             ('fetch("car.json")', 'fetch("%s")' % cj), ('fetch("car.bin")', 'fetch("%s")' % cb)): js = swap(js, a, b)
+             ('get("car.json")', 'get("%s")' % cj), ('get("car.bin")', 'get("%s")' % cb)): js = swap(js, a, b)
 app = put("app.js", js)
 face = "".join("@font-face{font-family:Barlow;font-weight:%d;font-display:swap;src:url(%s) format('woff2')}\n" % (w, put("barlow-%d.woff2" % w, rd(VEN, "barlow-latin-%d-normal.woff2" % w))) for w in (400, 500, 600))
 css = put("style.css", face + re.search(r"<style>\n(.*?)</style>", src, re.S).group(1))
@@ -43,7 +43,8 @@ head = """<title>%s</title>
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="%s">
-""" % (title, html.escape(desc), HOST, HOST, title, html.escape(desc), HOST, cover, css)
+<link rel="modulepreload" href="%s">
+""" % (title, html.escape(desc), HOST, HOST, title, html.escape(desc), HOST, cover, css, three)
 page = re.sub(r"<title>.*?</style>\n", lambda m: head, src, count=1, flags=re.S)
 page = re.sub(r'<script type="importmap">.*?</script>\n<script type="module">\n.*?</script>', lambda m: '<script type="module" src="%s"></script>' % app, page, count=1, flags=re.S)
 assert "jsdelivr" not in page + js and "googleapis" not in page and "claude" not in page + js, "something still points outside"

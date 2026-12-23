@@ -450,6 +450,67 @@ def mesh_net(name, x, y0, y1, z0, z1, py=0.0255, pz=0.0145, w=0.0046, t=0.002, i
     return lib.obj_from_bm(name, bm, smooth=None, **kw)
 
 
+def _grown_bm(bm, by, depth, step=0.00025):
+    """The flat lettering in bm made fatter by `by` all round, with round corners. Blender's own curve offset leaves
+    spikes where strokes meet, so the outline is read off a map of distances to the letters."""
+    import numpy as np
+    top = max(v.co.z for v in bm.verts)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    cap = {f for f in bm.faces if all(v.co.z > top - 1e-6 for v in f.verts)}
+    seg = np.array([[*e.verts[0].co.xy, *e.verts[1].co.xy] for e in bm.edges if sum(f in cap for f in e.link_faces) == 1])
+    tri = np.array([[v.co.xy[:] for v in f.verts] for f in cap])
+    lo = seg.reshape(-1, 2).min(0) - 2 * by; hi = seg.reshape(-1, 2).max(0) + 2 * by
+    nx, ny = (int(q) + 2 for q in (hi - lo) / step)
+    X, Y = np.meshgrid(lo[0] + np.arange(nx) * step, lo[1] + np.arange(ny) * step, indexing="ij")
+    D = np.full((nx, ny), 9.0)
+    for x0, y0, x1, y1 in seg:                       # only the grid points near each stretch of the outline
+        i0, i1 = (int(((q) - lo[0]) / step) for q in (min(x0, x1) - 1.6 * by, max(x0, x1) + 1.6 * by))
+        j0, j1 = (int(((q) - lo[1]) / step) for q in (min(y0, y1) - 1.6 * by, max(y0, y1) + 1.6 * by))
+        w = np.s_[max(i0, 0):i1 + 2, max(j0, 0):j1 + 2]
+        dx, dy = x1 - x0, y1 - y0
+        t = np.clip(((X[w] - x0) * dx + (Y[w] - y0) * dy) / max(dx * dx + dy * dy, 1e-18), 0, 1)
+        D[w] = np.minimum(D[w], np.hypot(X[w] - x0 - t * dx, Y[w] - y0 - t * dy))
+    for a, b, c in tri:
+        q = np.array((a, b, c)); i0, j0 = ((q.min(0) - lo) / step).astype(int); i1, j1 = ((q.max(0) - lo) / step).astype(int) + 2
+        w = np.s_[max(i0, 0):i1, max(j0, 0):j1]
+        s = [(e[0] - d[0]) * (Y[w] - d[1]) - (e[1] - d[1]) * (X[w] - d[0]) for d, e in ((a, b), (b, c), (c, a))]
+        D[w][(np.minimum.reduce(s) >= 0) | (np.maximum.reduce(s) <= 0)] = 0
+    # marching squares: every crossing of a grid edge is a point, cells join them in pairs
+    F = D - by; nxt = {}
+    def cut(i, j, k, l):
+        t = F[i, j] / (F[i, j] - F[k, l]); return (lo[0] + (i + (k - i) * t) * step, lo[1] + (j + (l - j) * t) * step)
+    P = {}
+    I = F < 0
+    mixed = I[:-1, :-1].astype(int) + I[1:, :-1] + I[1:, 1:] + I[:-1, 1:]
+    for i, j in zip(*np.nonzero((mixed > 0) & (mixed < 4))):
+        ring = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+        outs, ins = [], []
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            if I[a] != I[b]:
+                key = (min(a, b), max(a, b)); P[key] = cut(*key[0], *key[1])
+                (outs if I[a] else ins).append(key)
+        if len(outs) == 2 and not I[ring[0]]:
+            ins = ins[::-1] if outs[0][0] > outs[1][0] else ins
+        for a, b in zip(outs, ins):
+            nxt[a] = b
+    cu = bpy.data.curves.new("grown", "CURVE"); cu.dimensions = "2D"; cu.fill_mode = "BOTH"; cu.extrude = depth / 2
+    while nxt:
+        a0, k = nxt.popitem(); loop = [P[a0]]
+        while k != a0:
+            loop.append(P[k]); k = nxt.pop(k)
+        q = np.array(loop); area = abs(np.sum(q[:, 0] * np.roll(q[:, 1], 1) - q[:, 1] * np.roll(q[:, 0], 1))) / 2
+        if area < 6e-7: continue                     # pinholes between strokes
+        q = q[::2]
+        sp = cu.splines.new("POLY"); sp.points.add(len(q) - 1); sp.use_cyclic_u = True
+        for v, (x, y) in zip(sp.points, q): v.co = (x, y, 0, 1)
+    ob = bpy.data.objects.new("grown", cu); bpy.context.scene.collection.objects.link(ob)
+    dg = bpy.context.evaluated_depsgraph_get(); dg.update()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    bpy.data.objects.remove(ob); bpy.data.curves.remove(cu)
+    out = bmesh.new(); out.from_mesh(me); bpy.data.meshes.remove(me)
+    return out
+
+
 def letters(name, text, width, depth, font, frame, spacing=1.0, height=None, grow_by=0.0, **kw):
     """Raised lettering scaled to a width (and height). frame(u, v, n) maps text axes to the car.
     grow_by fattens the strokes by that much all round: the backing plate of a script badge."""
@@ -460,8 +521,13 @@ def letters(name, text, width, depth, font, frame, spacing=1.0, height=None, gro
     k = width / (max(us) - min(us))
     kv = height / (max(vs) - min(vs)) if height else k
     if grow_by:
-        bm.free()
-        bm = _text_bm(text, 0.1, depth, font, spacing, grow_by / k)
+        for v in bm.verts:
+            v.co = ((v.co.x - cu) * k, (v.co.y - cv) * kv, v.co.z)
+        flat = bm
+        bm = _grown_bm(flat, grow_by, depth)
+        flat.free()
+        cu = cv = 0.0
+        k = kv = 1.0
     for v in bm.verts:
         v.co = Vector(frame((v.co.x - cu) * k, (v.co.y - cv) * kv, v.co.z + depth / 2))
     kw.setdefault("smooth", 30)
@@ -523,16 +589,17 @@ def across(x, p=3.0, skirt=0.008):
     return [(-y, z) for y, z in half] + [(y, z) for y, z in reversed(half[:-1])]
 
 
-def under(name, xa, xb, ya, yb_, d0=0.026, d1=0.0045, n=8, **kw):
-    """Box section following the underside of the bonnet, d1..d0 below its top."""
+def under(name, xa, xb, ya, yb_, d0=0.026, d1=0.0045, n=30, **kw):
+    """Box section following the underside of the bonnet, d1..d0 below its lowest place across the section
+    (the skin once let the front cross member through where it dips beside the raised middle)."""
     secs = []
-    if abs(yb_ - ya) > abs(xb - xa):
-        for k in range(n + 1):
+    for k in range(n + 1):
+        if abs(yb_ - ya) > abs(xb - xa):
             y = lerp(ya, yb_, k / n)
-            secs.append([(xa, y, hood_z(xa, y) - d1), (xb, y, hood_z(xb, y) - d1),
-                         (xb, y, hood_z(xb, y) - d0), (xa, y, hood_z(xa, y) - d0)])
-    else:
-        for k in range(n + 1):
+            low = min(hood_z(lerp(xa, xb, i / 8), y) for i in range(9))
+            z = lambda x: min(hood_z(x, y), low + 0.002)
+            secs.append([(xa, y, z(xa) - d1), (xb, y, z(xb) - d1), (xb, y, z(xb) - d0), (xa, y, z(xa) - d0)])
+        else:
             x = lerp(xa, xb, k / n)
             secs.append([(x, ya, hood_z(x, ya) - d1), (x, yb_, hood_z(x, yb_) - d1),
                          (x, yb_, hood_z(x, yb_) - d0), (x, ya, hood_z(x, ya) - d0)])
@@ -853,6 +920,10 @@ def build_wing(sy, sn, side_):
     lib.prism(f"wing_top_flange_{sn}", fl + [(x, y - sy * 0.018) for x, y in reversed(fl)], "XY", zt(xf) - 0.003, zt(xf),
               mat=BODY, asm=pn_, bevel=0.0)
 
+    # the hood closes on a rubber strip inside the panel's upper edge: no daylight through the joint
+    side(lib.prism(f"wing_hood_strip_{sn}", [(xf + 0.004, zt(xf) - 0.010), (X_PAN - 0.004, zt(X_PAN) - 0.010), (X_PAN - 0.004, zt(X_PAN) + 0.008), (xf + 0.004, zt(xf) + 0.008)], "XZ",
+                   *sorted((sy * (YB - SK - 0.0028), sy * (YB - SK - 0.0003))), mat="rubber", asm=pn_, bevel=0.0))
+
     # 53752 with its retainer 53752A (fig. 53-53, five screws 91656-40618 a side): a rubber sheet on the wheel side that closes the
     # arch over the damper tower, with a slot for the tower; outline after the figure, size after the opening it covers
     sg = Asm(f"body_splash_guard_{sn}", f"Fender splash guard, {side_}", G, parent=a, out=(0, sy, -0.4), info={
@@ -1066,10 +1137,32 @@ def build_bib():
         lib.sphere(f"headlamp_bulb_{sn}", c + Vector((0.004, 0, 0)), 0.011, seg=16, rings=8, mat="lamp_clear", asm=hl)
         lib.lathe(f"headlamp_lens_{sn}", [(0.0890, 0.0025), (0.0890, 0.007), (0.074, 0.016), (0.042, 0.024), (0.0, 0.027), (0.0, 0.0235),
                                           (0.042, 0.0205), (0.072, 0.0128), (0.0850, 0.0045), (0.0850, 0.0025)],
-                  origin=c, axis=ax, seg=48, closed=True, mat="lamp_clear", asm=hl, smooth=60)
+                  origin=c, axis=ax, seg=96, closed=True, mat="lamp_clear", asm=hl, smooth=60)
+        # the moulded pattern of a sealed beam: upright flutes in three bands
+        prof = [(0.0, 0.027), (0.042, 0.024), (0.074, 0.016), (0.0890, 0.007)]
+        def face(y, z):
+            r = math.hypot(y, z)
+            for (r0, h0), (r1, h1) in zip(prof, prof[1:]):
+                if r <= r1:
+                    return lerp(h0, h1, (r - r0) / (r1 - r0))
+            return prof[-1][1]
+        fl, pt = [], 0.0066
+        for z0_, z1_ in ((-0.074, -0.0265), (-0.0255, 0.0255), (0.0265, 0.074)):
+            for k in range(-11, 12):
+                y = k * pt
+                lim = math.sqrt(max(0.0, 0.0755 ** 2 - (abs(y) + pt / 2) ** 2))
+                za, zb_ = max(z0_, -lim), min(z1_, lim)
+                if zb_ - za < 0.006:
+                    continue
+                secs = []
+                for i in range(9):
+                    z = lerp(za, zb_, i / 8)
+                    secs.append([(c.x - face(y + d * pt, z) - e, c.y + y + d * pt, c.z + z) for d, e in ((-0.47, 0.0001), (-0.3, 0.0009), (0.0, 0.0013), (0.3, 0.0009), (0.47, 0.0001), (0.0, -0.0004))])
+                fl.append(lib.loft("f", secs, mat="lamp_clear", smooth=50))
+        lib.join(f"headlamp_lens_flutes_{sn}", fl, asm=hl)
         lib.lathe(f"headlamp_rim_{sn}", [(0.0865, 0.0090), (0.0900, 0.0098), (0.0945, 0.0075), (0.0950, 0.0005), (0.0905, 0.0005),
                                          (0.0895, 0.0065), (0.0865, 0.0078)],
-                  origin=c, axis=ax, seg=48, closed=True, mat="steel_brushed", asm=hl, smooth=60)
+                  origin=c, axis=ax, seg=96, closed=True, mat="steel_brushed", asm=hl, smooth=60)
 
     bd = Asm("body_bib_badge", "Grille lettering", G, parent=a, out=(-1, 0, 0))
     letters("grille_lettering", "TOYOTA", 0.272, 0.006, _font("Arial Bold.ttf", "LiberationSans-Bold.ttf"),
@@ -1937,7 +2030,8 @@ def build_rear_door(sy, sn, side_):
                                                 for y, zz, d in ((0.500, z, 0.005), (Y_POST - 0.020, z - 0.014, 0.005), (Y_POST - 0.020, z + 0.014, 0.005),
                                                                  *((Y_POST + dy, z + dz, 0.006) for dy in (0.0155, 0.0385) for dz in (-0.036, 0.036)))], asm=hg).data.shade_flat()
 
-    if sy > 0:
+    if sy > 0:                                                    # the doors meet on a rubber strip, set back in the joint
+        lib.box("rear_door_meeting_strip", xi + 0.004, xo - 0.007, -ya + 0.0002, ya - 0.0002, z0 + 0.006, z1 - 0.006, mat="rubber", asm=a, bevel=0.0)
         hd = Asm("body_rear_door_handle", "Rear door handle", G, parent=a, out=(1, 0, 0), info={"Type": "Turning lever"})
         lib.cyl("rear_handle_escutcheon", (xo, yh, zh), (xo + 0.008, yh, zh), 0.020, seg=28, edge=0.002, mat="plastic_black", asm=hd)
         lib.cyl("rear_handle_stem", (xi - 0.004, yh, zh), (xo + 0.028, yh, zh), 0.0090, seg=18, mat="chrome", asm=hd)

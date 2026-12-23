@@ -15,8 +15,7 @@
 
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P scripts/build.py -- --car fj40 --out build/fj40_web.blend
-/Applications/Blender.app/Contents/MacOS/Blender -b build/fj40_web.blend --factory-startup -P scripts/web_export.py -- --out web/fj40 --tris 700000
+/Applications/Blender.app/Contents/MacOS/Blender -b build/fj40_web.blend --factory-startup -P scripts/web_export.py -- --out web/fj40 --tris 700000 --fine 0.003
 .venv/bin/python scripts/web_pack.py web/fj40
-python3 scripts/web_site.py
-cd web/unbolted && npx wrangler@4 deploy
+scripts/web_deploy.sh        # собирает web/unbolted/public и выкладывает: сначала файлы, через минуту страницу
 ```

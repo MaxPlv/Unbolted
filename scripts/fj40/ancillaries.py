@@ -904,7 +904,7 @@ FLAP_D = Vector((-0.425, 0.905, 0.0)).normalized()                # ... and its 
 AC_Z0, AC_ZT = AC_RIM + 0.0004, 1.198                             # foot and crown of the lid's arm where the bonnet leaves room
 # underside of the closed bonnet over the cleaner (skin and the cross brace at X 0.07..0.13), ray-cast on body.py's
 # model 20.12.2026, in mm: rows X -0.150..0.325 every 0.025, columns Y -0.46..-0.18 every 0.02. The arm's crown is
-# pressed down under it with 10 mm to spare, as the real one follows the bonnet.
+# pressed down under it with 8 mm to spare (ac_zmap), as the real one follows the bonnet.
 BON = ((1150, 1154, 1157, 1160, 1162, 1169, 1181, 1193, 1198, 1199, 1200, 1201, 1202, 1202, 1203),
        (1153, 1157, 1160, 1163, 1165, 1171, 1183, 1194, 1201, 1202, 1203, 1203, 1204, 1205, 1205),
        (1156, 1160, 1163, 1166, 1168, 1174, 1185, 1195, 1202, 1204, 1205, 1206, 1206, 1207, 1207),
@@ -935,17 +935,37 @@ def bonnet_under(x, y):
     return 0.001 * ((BON[i][j] * (1 - v) + BON[i][j + 1] * v) * (1 - u) + (BON[i + 1][j] * (1 - v) + BON[i + 1][j + 1] * v) * u)
 
 
+AC_BEND = (0.150, 0.180)                                         # where the arm steps up behind the bonnet's cross brace, along the arm
+
+
 def ac_zmap(x, y, z):
-    """Height z of the lid's arm, pressed down where the bonnet comes lower than its crown."""
-    zb = AC_Z0 + 0.010
+    """Height z of the lid's arm, pressed down where the bonnet comes lower than its crown: one flat slope over the drum
+    and one level behind the bonnet's brace, both 8 mm or more under BON, with a soft step between them."""
+    zb = AC_Z0 + 0.006
     if z <= zb:
         return z
-    cap = min(bonnet_under(x + dx, y + dy) for dx in (-0.035, 0.0, 0.035) for dy in (-0.016, 0.0, 0.016)) - 0.010
-    top = max(zb + 0.010, min(AC_ZT, cap))
+    ux, uy = AC_ARM[0] - AC_C[0], AC_ARM[1] - AC_C[1]
+    n = math.hypot(ux, uy)
+    dx, dy = x - AC_C[0], y - AC_C[1]
+    a, b = (dx * ux + dy * uy) / n, (dy * ux - dx * uy) / n
+    t = min(1.0, max(0.0, (a - AC_BEND[0]) / (AC_BEND[1] - AC_BEND[0])))
+    t = t * t * (3 - 2 * t)
+    top = (1.1710 + 0.0440 * a + 0.1715 * b) * (1 - t) + 1.1950 * t
     return zb + (z - zb) * (top - zb) / (AC_ZT - zb)
 
 
 def _ac_press(ob, shift=None):
+    if shift is None:                                      # long flat faces get points to bend at, only where the step is
+        ux, uy = AC_ARM[0] - AC_C[0], AC_ARM[1] - AC_C[1]
+        n = math.hypot(ux, uy)
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        for k in range(13):
+            a = AC_BEND[0] + (AC_BEND[1] - AC_BEND[0]) * k / 12
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-6,
+                                   plane_co=(AC_C[0] + ux / n * a, AC_C[1] + uy / n * a, 0.0), plane_no=(ux / n, uy / n, 0.0))
+        bm.to_mesh(ob.data)
+        bm.free()
     for v in ob.data.vertices:
         if shift is None:
             v.co.z = ac_zmap(v.co.x, v.co.y, v.co.z)
@@ -1095,8 +1115,8 @@ def _air_cleaner():
     lib.ring("air_cleaner_cap_seal", (pc.x, pc.y, pc.z - 0.0034), (pc.x, pc.y, pc.z + 0.0040), 0.0460, 0.0415, seg=48, mat="rubber", asm=lid)
     # label "DRY TYPE AIR CLEANER" on the flat strip along the centre line
     Rl = Matrix.Translation((m0.x, m0.y, 0)) @ Matrix.Rotation(math.atan2(uu.y, uu.x), 4, "Z")
-    o = [lib.box("l", 0.100, 0.172, -0.0075, 0.0075, zt - 0.0002, zt + 0.0008, mat="steel_brushed", bevel=0.0)]
-    o += [lib.box("l", 0.104 + 0.0115 * k, 0.1125 + 0.0115 * k, -0.005 + 0.001 * (k % 2), 0.005 - 0.0015 * (k % 3), zt + 0.0007, zt + 0.0011, mat="plastic_black", bevel=0.0)
+    o = [lib.box("l", 0.066, 0.138, -0.0075, 0.0075, zt - 0.0002, zt + 0.0008, mat="steel_brushed", bevel=0.0)]
+    o += [lib.box("l", 0.070 + 0.0115 * k, 0.0785 + 0.0115 * k, -0.005 + 0.001 * (k % 2), 0.005 - 0.0015 * (k % 3), zt + 0.0007, zt + 0.0011, mat="plastic_black", bevel=0.0)
           for k in range(6)]
     for b in o:
         b.data.transform(Rl)

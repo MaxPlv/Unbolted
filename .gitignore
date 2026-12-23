@@ -23,3 +23,5 @@ audio/fj40/*
 !audio/lyria/
 audio/lyria/*
 !audio/lyria/*.mp3
+web/unbolted/stage/
+web/unbolted/last/
