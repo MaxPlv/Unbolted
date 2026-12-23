@@ -1705,34 +1705,79 @@ def _scr_face(y, z):
 SCR_N = Vector((1.0, 0.0, -0.208)).normalized()
 
 
-def _mirror_visors():
-    mi = Asm("int_mirror", "Interior mirror", G, out=(0.8, 0, -0.3), info={"Mounting": "on a long stem from the top of the windscreen frame"})
-    m = _scr_face(0.0, 1.8240)
-    Mf = _frame(m + SCR_N * 0.0004, (0, 1, 0), SCR_N)
-    foot = _T(lib.prism("m", lib.rect2d(-0.016, 0.016, -0.015, 0.015, 0.005), "XY", 0.0, 0.006, mat="chrome", bevel=0.0015), Mf)
-    ball = Vector((1.078, 0.0, 1.655))
-    stem = lib.tube("m", [tuple(m + SCR_N * 0.004), tuple(m + SCR_N * 0.026 + Vector((0, 0, -0.006))), (1.062, 0, 1.760), tuple(ball)], 0.0046, seg=14, fillet=0.02, mat="chrome")
-    lib.join("mirror_stem", [foot, stem, lib.sphere("m", ball, 0.0085, seg=18, rings=10, mat="chrome")], asm=mi)
-    nd = Vector((1.0, -0.12, -0.16)).normalized()           # the glass looks rearward, at the driver
-    Mm = _frame(ball + nd * 0.0060, (0, 1, 0), nd)
-    _T(lib.prism("mirror_case", lib.rect2d(-0.098, 0.098, -0.029, 0.029, 0.011), "XY", 0.0, 0.0150, mat="int_fascia", bevel=0.0040, bevel_seg=3, asm=mi), Mm)
-    _T(lib.prism("mirror_glass", lib.rect2d(-0.092, 0.092, -0.0235, 0.0235, 0.008), "XY", 0.0150, 0.0160, mat="reflector", bevel=0.0, asm=mi), Mm)
+def _hdr_screws(name, ys):
+    """Pan heads with a cross slot on the top rail of the screen frame (93230-16012, 93239-15012)."""
+    obs = []
+    for y in ys:
+        h = lib.lathe("s", [(0.0, 0.0032), (0.0030, 0.0030), (0.0048, 0.0019), (0.0056, 0.0), (0.0, 0.0)], axis=(0, 0, 1), seg=20, mat="zinc")
+        lib.boolean_cut(h, [lib.box("c", -a, a, -b, b, 0.0014, 0.0050, bevel=0.0) for a, b in ((0.0030, 0.0006), (0.0006, 0.0030))])
+        obs.append(_T(h, _frame(_scr_face(y, S.Z_HDR_SCREW) + SCR_N * 0.0037, (0, 1, 0), SCR_N)))
+    return obs
 
+
+def _cushion(name, pts, th, r, n=6, **kw):
+    """Flat pad with a round edge of radius r from a convex counter-clockwise outline (its corners rounder than r)."""
+    m, nrm = len(pts), []
+    for i in range(m):
+        a, b = Vector(pts[i - 1]), Vector(pts[(i + 1) % m])
+        d = (b - a).normalized()
+        nrm.append(Vector((d.y, -d.x)))
+    secs = []
+    for side in (-1, 1):
+        for k in range(n + 1):
+            f = math.pi / 2 * (k / n if side > 0 else 1 - k / n)
+            z = side * (th / 2 - r + r * math.sin(f))
+            secs.append([Vector((p[0] - q.x * r * (1 - math.cos(f)), p[1] - q.y * r * (1 - math.cos(f)), z)) for p, q in zip(pts, nrm)])
+    kw.setdefault("smooth", 40)
+    return lib.loft(name, secs, **kw)
+
+
+def _mirror_visors():
+    """8701 (87810, up to 9.1977): an oblong foot with two screws and a flat, tapering stem; the grey square cover (87834) came with
+    9.1977. 7451 (74310, 74320): each visor hangs on ONE bracket at its outer corner, two screws each. Shapes: product photos of
+    74310/20-90301 and a 1977 car (IH8MUD thread 1257944). Sizes are scaled on the screw heads, about +-8 %."""
+    mi = Asm("int_mirror", "Interior mirror", G, out=(0.8, 0, -0.3), info={"Mounting": "Two screws in the top rail of the windshield frame"})
+    base = _scr_face(0.0, S.Z_HDR_SCREW) + SCR_N * 0.0004
+    Mf = _frame(base, (0, 1, 0), SCR_N)
+    foot = [_T(lib.prism("m", lib.rect2d(-0.0275, 0.0275, -0.0118, 0.0118, 0.0112, 6), "XY", 0.0, 0.0032, mat="int_silver", bevel=0.0010), Mf),
+            _T(lib.prism("m", lib.rect2d(-0.0118, 0.0118, -0.0092, 0.0092, 0.0070, 6), "XY", 0.0030, 0.0092, mat="int_silver", bevel=0.0025, bevel_seg=3), Mf)]
+    ball = Vector((1.0760, 0.0, 1.7120))                     # both photos: the glass starts about 75 mm under the rail
+    p0 = base + SCR_N * 0.0046
+    stem = _sweep("m", [p0 + Vector((0, 0, -0.003)), p0 + Vector((0.005, 0, -0.022)), Vector((1.0480, 0, 1.7135)), ball], lambda u: 0.0180 - 0.0085 * min(1.0, u * 1.25),
+                  0.0052, wdir=(0, 1, 0), fillet=0.012, mat="int_silver", bevel=0.0012)
+    nd = Vector((1.0, -0.12, -0.16)).normalized()           # the glass looks rearward, at the driver
+    clamp = lib.cyl("m", ball - nd * 0.0060, ball + nd * 0.0070, 0.0105, seg=24, edge=0.0025, mat="int_dial_grey")
+    lib.join("mirror_stem", foot + [stem, lib.sphere("m", ball - nd * 0.0060, 0.0066, seg=18, rings=10, mat="int_silver"), clamp]
+             + _hdr_screws("m", (-S.MIRROR_SCREW, S.MIRROR_SCREW)), asm=mi)
+    Mm = _frame(ball + nd * 0.0060, (0, 1, 0), nd)
+    _T(lib.prism("mirror_case", lib.rect2d(-0.098, 0.098, -0.029, 0.029, 0.013), "XY", 0.0, 0.0150, mat="int_dial_grey", bevel=0.0040, bevel_seg=3, asm=mi), Mm)
+    _T(lib.prism("mirror_glass", lib.rect2d(-0.0945, 0.0945, -0.0255, 0.0255, 0.010), "XY", 0.0150, 0.0160, mat="reflector", bevel=0.0, asm=mi), Mm)
+
+    down = Vector((-0.208, 0, -1.0)).normalized()            # along the leaning frame
     for sy, sn, nm in ((-1, "L", "left"), (1, "R", "right")):
-        va = Asm(f"int_sun_visor_{sn}", f"Sun visor, {nm}", G, out=(0.6, 0, -0.6), info={"Mounting": "pivot on the windscreen frame", "Trim": "padded black vinyl"})
-        ya, yb = 0.105, 0.525
-        xr, zr = 1.0560, 1.8020                              # axis of the rod
-        dn = Vector((0.50, 0, -0.866)).normalized()         # the visor hangs back and down
-        L = 0.150
-        nrm = Vector((0.866, 0, 0.50))
-        Mv = _frame(Vector((xr, sy * (ya + yb) / 2, zr)) + dn * (L / 2 - 0.014) - nrm * 0.0100, dn, nrm)
-        _seat_pad(f"visor_{sn}_pad", L, yb - ya, 0.020, 0.0095, Mv, 0, 0.1, 0.1, crown=0.003, rc=0.045, asm=va)
-        obs = [lib.cyl("v", (xr, sy * 0.090, zr), (xr, sy * 0.540, zr), 0.0040, seg=14, mat="chrome")]
-        for y in (0.088, 0.541):                             # feet on the frame
-            f = _scr_face(sy * y, 1.8190)
-            obs.append(_T(lib.prism("v", lib.rect2d(-0.012, 0.012, -0.016, 0.016, 0.005), "XY", 0.0004, 0.0060, mat="chrome", bevel=0.0012), _frame(f, (0, 1, 0), SCR_N)))
-            obs.append(lib.tube("v", [tuple(f + SCR_N * 0.004), (xr - 0.010, sy * y, 1.8120), (xr, sy * y, zr)], 0.0050, seg=12, fillet=0.008, mat="chrome"))
-        lib.join(f"visor_{sn}_rod", obs, asm=va)
+        va = Asm(f"int_sun_visor_{sn}", f"Sun visor, {nm}", G, out=(0.6, 0, -0.6), info={
+            "Mounting": "One bracket at the outer corner, two screws", "Trim": "Padded black vinyl", "Position": "Folded up"})
+        ax = _scr_face(sy * S.Y_VISOR, S.Z_HDR_SCREW) + SCR_N * 0.0100            # axis of the socket the rod turns in
+        Mb = _frame(_scr_face(sy * S.Y_VISOR, S.Z_HDR_SCREW) + SCR_N * 0.0004, (0, 1, 0), SCR_N)
+        w, h = 0.0290, 0.0118                                # the cast foot: two pointed ears
+        ears = lib.fillet2d([(-w, -0.0055, 0.003), (-0.0150, -h, 0.004), (0.0150, -h, 0.004), (w, -0.0055, 0.003), (w, 0.0055, 0.003), (0.0150, h, 0.004), (-0.0150, h, 0.004),
+                             (-w, 0.0055, 0.003)], n=4)
+        obs = [_T(lib.prism("v", ears, "XY", 0.0, 0.0034, mat="alu_cast", bevel=0.0010), Mb),
+               lib.cone("v", ax - down * 0.0110, ax + down * 0.0250, 0.0078, 0.0064, seg=24, mat="alu_cast"),
+               _T(lib.box("v", -0.0076, 0.0076, -h, 0.0110, 0.0006, 0.0100, mat="alu_cast", bevel=0.0010), Mb)]
+        c = ax + down * 0.0720                               # the bend: from here the rod runs along the visor
+        obs.append(lib.tube("v", [ax + down * 0.0200, c, c + Vector((0, -sy * 0.105, 0))], 0.0040, seg=16, fillet=0.0110, mat="zinc"))
+        lib.join(f"visor_{sn}_rod", obs + _hdr_screws("v", [sy * S.Y_VISOR + d * S.VISOR_SCREW for d in (-1, 1)]), asm=va)
+        ca, sa = math.cos(math.radians(24)), math.sin(math.radians(24))           # folded up under the roof, as on both cars in the photos
+        Mv = _frame(Vector((c.x, 0, c.z)), (0, 1, 0), (sa, 0, -ca))                # local y = away from the rod, z = down
+        # outline: straight edge on the rod, the outer corner cut away around the bracket
+        out = lib.fillet2d([(sy * y, w_, r) for y, w_, r in ((0.236, -0.012, 0.014), (0.556, -0.012, 0.010), (0.602, 0.018, 0.030), (0.651, 0.058, 0.030), (0.648, 0.106, 0.016),
+                                                            (0.236, 0.106, 0.032))], n=7)
+        if sy < 0:                                           # keep the outline counter-clockwise on both sides
+            out = out[::-1]
+        pad = _T(_cushion("p", out, 0.0180, 0.0085, mat="int_vinyl"), Mv)
+        rivet = _T(_heads("p", [(sy * 0.545, 0.004, 0.0088)], r=0.0042, h=0.0014, mat="zinc"), Mv)
+        lib.join(f"visor_{sn}_pad", [pad, rivet], asm=va)
 
 
 def _tools():

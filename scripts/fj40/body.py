@@ -1594,7 +1594,9 @@ def build_windscreen():
     zp = z0 + 0.048                                          # wiper pivots
     piv = (-0.400, 0.130)
     fr = lib.prism("screen_frame", outer, "YZ", X_SCR, X_SCR + SCR_T, holes=[grow(AQ, 0.014, 0.050)], mat=BODY, bevel=0.005)
-    lib.boolean_cut(fr, [ccyl((X_SCR - 0.02, y, zp), (X_SCR + SCR_T + 0.02, y, zp), 0.0085, seg=16) for y in piv])
+    scr = [s * S.MIRROR_SCREW for s in (-1, 1)] + [s * S.Y_VISOR + d * S.VISOR_SCREW for s in (-1, 1) for d in (-1, 1)]
+    lib.boolean_cut(fr, [ccyl((X_SCR - 0.02, y, zp), (X_SCR + SCR_T + 0.02, y, zp), 0.0085, seg=16) for y in piv]
+                    + [ccyl((X_SCR + SCR_T - 0.012, y, S.Z_HDR_SCREW), (X_SCR + SCR_T + 0.02, y, S.Z_HDR_SCREW), 0.0025, seg=12) for y in scr])
     a.add(rake(fr))
     for sy, sn, _ in SIDES:                                  # side pillars between the frame and the doors
         xs = lambda z: X_SCR + SCR_T + (z - Z_SCR) * RAKE

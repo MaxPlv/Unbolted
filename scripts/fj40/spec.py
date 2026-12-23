@@ -237,6 +237,12 @@ Z_COWL = 1.292                 # [P] cowl top = base of the windscreen frame
 Z_WAIST = 1.125                # [P] crease along the doors = top of the tub sides; the hardtop stands on it
 Z_SCREEN_TOP = 1.845           # [P]
 X_SCREEN_TOP = 1.000           # [P] the screen leans back: base at X 0.875, top at X 0.99
+# what is screwed to the cab face of the frame's top rail (drawings 7451 and 8701; two photos of a 1977 car, IH8MUD thread 1257944):
+# one bracket per sun visor at its outer corner, one foot for the mirror in the middle, two screws each
+Z_HDR_SCREW = 1.832            # [P] middle of the visible rail (1.819 .. 1.845)
+Y_VISOR = 0.586                # [P] visor bracket: about 62 mm inside the edge of the glass opening
+VISOR_SCREW = 0.0195           # [P] half the screw spacing, scaled on the M6 screw heads
+MIRROR_SCREW = 0.0185          # [Dg] half the screw spacing of the mirror foot, scaled on the drawing
 Z_GUTTER = 1.850               # [P]
 Z_ROOF = 1.950                 # [D] 1950; highest over the B-post, the crown falls toward the windscreen [P]
 

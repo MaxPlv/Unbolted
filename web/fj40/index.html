@@ -583,6 +583,8 @@ async function start() {
   $("hide").onclick = () => { tree(sel).forEach(p => hidden.add(p)); posed = true; pick(null); words(); };
   $("close").onclick = () => { pick(null); canvas.focus({preventScroll:true}); };
   $("slide").max = S; $("slide").oninput = e => { const x = +e.target.value; go(Math.abs(x - Math.round(x)) < 0.06 ? Math.round(x) : x); };
+  const settle = () => { if (vTo % 1) go(Math.round(vTo)); };      // let go between two steps: finish or undo the step, or parts stay hanging in the air
+  for (const on of ["change", "pointerup", "pointercancel", "touchend", "touchcancel", "blur"]) $("slide").addEventListener(on, settle);
   $("slide").onkeydown = e => {                                    // one key press, one step
     const one = {ArrowRight:1, ArrowUp:1, ArrowLeft:-1, ArrowDown:-1, PageUp:5, PageDown:-5}[e.key];
     if (one) { e.preventDefault(); go(one > 0 ? Math.floor(vTo + 0.001) + one : Math.ceil(vTo - 0.001) + one); }
