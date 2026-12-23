@@ -1,0 +1,10 @@
+{
+  // The Unbolted site: static files only, no server code. Rebuild public/ with: python3 scripts/web_site.py
+  "name": "unbolted",
+  "account_id": "b750293729b0213abf143356233479e3",
+  "compatibility_date": "2026-05-15",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "unbolted.relaxgames.studio", "custom_domain": true }],
+  "assets": { "directory": "./public", "not_found_handling": "404-page", "html_handling": "auto-trailing-slash" }
+}

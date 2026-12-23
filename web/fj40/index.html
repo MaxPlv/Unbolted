@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FJ40 parts explorer</title>
+<meta name="claude:search" content="Interactive 3D model of a 1977 US-market Toyota Land Cruiser FJ40. Rotate it, take it apart step by step, click any of 456 parts to see its name and details, search parts by name or Toyota catalog code, and copy a correction note for the forum thread.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{
+  --stage:#cfd6d6; --panel:#f6f8f7; --ink:#1b2224; --soft:#526064; --line:#c3ccca; --field:#ffffff;
+  --mark:#b8410f; --mark-ink:#ffffff; --shade:.26; color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --stage:#4b5557; --panel:#22292b; --ink:#eef2f1; --soft:#aab6b7; --line:#3d484a; --field:#2c3537;
+  --mark:#f08a4b; --mark-ink:#1b1008; --shade:.38; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --stage:#4b5557; --panel:#22292b; --ink:#eef2f1; --soft:#aab6b7; --line:#3d484a; --field:#2c3537;
+  --mark:#f08a4b; --mark-ink:#1b1008; --shade:.38; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--stage);color:var(--ink);font:400 16px/1.4 Barlow,system-ui,sans-serif;overflow:hidden;position:relative}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+[hidden]{display:none!important}
+#view{position:absolute;inset:0;touch-action:none;width:100%;height:100%;display:block;outline-offset:-4px}
+header{position:absolute;left:20px;top:16px;max-width:min(460px,46vw);pointer-events:none}
+h1{font-size:22px;line-height:1.15;font-weight:600;margin:0;text-wrap:balance}
+header p{margin:4px 0 0;color:var(--soft);font-size:15px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.btn{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--field);font-weight:500;text-decoration:none;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:hover{border-color:var(--soft)}
+.btn.main{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+#find{position:absolute;right:20px;top:16px;width:320px;display:flex;flex-direction:column;max-height:calc(100% - 140px)}
+#find .row{display:flex;gap:8px;padding:8px}
+#q{flex:1;min-width:0;min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--field)}
+#q::placeholder{color:var(--soft);opacity:1}
+#list{overflow:auto;padding:0 8px 8px;overscroll-behavior:contain}
+#list h2{font-size:14px;font-weight:600;color:var(--soft);margin:12px 6px 4px}
+#list button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 6px;min-height:44px;border-radius:6px}
+#list button:hover{background:var(--field)}
+#list small{display:block;color:var(--soft);font-size:14px}
+#list p{margin:8px 6px;color:var(--soft)}
+#card{position:absolute;right:20px;top:86px;width:320px;max-height:calc(100% - 234px);overflow:auto;padding:14px 16px 16px;overscroll-behavior:contain}
+#find.open~#card{display:none}
+#card h2{font-size:21px;line-height:1.2;font-weight:600;margin:0;padding-right:44px;text-wrap:balance}
+#close{position:absolute;right:8px;top:8px;width:44px;height:44px;border:0;background:none;border-radius:8px;display:grid;place-items:center}
+#path{display:flex;flex-wrap:wrap;gap:0 4px;padding-right:44px;color:var(--soft);font-size:15px}
+#path button{border:0;background:none;padding:0;min-height:30px;color:var(--soft);text-decoration:underline;text-underline-offset:3px;text-align:left}
+dl{display:grid;grid-template-columns:minmax(76px,auto) 1fr;gap:6px 14px;margin:12px 0 0;font-size:15px}
+dt{color:var(--soft)} dd{margin:0;overflow-wrap:anywhere}
+#note{margin:12px 0 0;font-size:15px;padding-left:10px;border-left:2px solid var(--mark)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.acts .btn{flex:1 1 auto}
+#kids{margin-top:12px;font-size:15px}
+#kids button{border:1px solid var(--line);background:none;border-radius:99px;padding:4px 12px;margin:0 4px 6px 0;min-height:34px;text-align:left}
+#kids button:hover{border-color:var(--soft)}
+#tell{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+#tell label{display:block;font-weight:500;margin-bottom:6px}
+#tell textarea{width:100%;min-height:76px;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--field);resize:vertical;display:block}
+#tell a{color:inherit}
+#done:empty{display:none}
+#tell p{margin:8px 0 0;font-size:15px;color:var(--soft)}
+#bar{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);width:min(760px,calc(100% - 40px));padding:10px 12px;display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 10px;align-items:center}
+#step{grid-column:1/-1;display:flex;justify-content:space-between;gap:12px;font-size:15px}
+#step b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#step span{color:var(--soft);white-space:nowrap;font-variant-numeric:tabular-nums}
+#bar .sq{width:44px;padding:0}
+#slide{width:100%;height:44px;margin:0;accent-color:var(--mark);touch-action:pan-y}
+footer{position:absolute;left:20px;right:20px;bottom:10px;font-size:14px;color:var(--soft);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+footer a{color:inherit}
+#tip{position:absolute;left:0;top:0;pointer-events:none;background:var(--ink);color:var(--panel);padding:4px 10px;border-radius:6px;font-size:15px;font-weight:500;white-space:nowrap}
+#alone,#yt{position:absolute;left:20px;top:78px}
+#load{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:24px;pointer-events:none}
+#load progress{width:220px;height:8px;accent-color:var(--mark)}
+#load p{margin:0;font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (max-width:760px){
+  header{left:14px;top:12px;right:92px;max-width:none}
+  h1{font-size:19px} header p{font-size:14px}
+  #find{right:10px;top:10px;width:auto;max-height:calc(100% - 20px)}
+  #find .row{padding:0}
+  #find:not(.open){background:none;border:0}
+  #find:not(.open) #q,#find:not(.open) #list{display:none}
+  #find.open{left:10px} #find.open .row{padding:8px}
+  #card{left:10px;right:10px;width:auto;top:auto;bottom:152px;max-height:min(44%,360px);padding:12px 14px 14px}
+  #bar{bottom:30px;width:calc(100% - 20px);padding:8px 10px;gap:4px 8px}
+  footer{bottom:7px;left:6px;right:6px;font-size:12px}
+  #alone{left:14px;top:72px} #yt{left:14px;top:86px}
+}
+@media (min-width:761px){#toggle{display:none}}
+@media (max-height:520px){footer{display:none}#bar{bottom:8px}#card{bottom:112px;max-height:none;top:64px}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D model of a Land Cruiser FJ40. Drag to rotate, scroll or pinch to zoom, click a part to see its name. All parts are also in the list."></canvas>
+<header>
+  <h1>Land Cruiser FJ40, part by part</h1>
+  <p id="sub">1977, US market, 2F engine. Click any part.</p>
+</header>
+<a class="btn" id="yt" href="https://www.youtube.com/@UnboltedCars" target="_blank" rel="noopener"><svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true"><rect width="22" height="16" rx="4.5" fill="var(--mark)"/><path d="M8.8 4.4v7.2L15 8z" fill="var(--mark-ink)"/></svg>Unbolted on YouTube</a>
+<div id="find" class="panel">
+  <div class="row">
+    <label class="sr" for="q">Search parts by name or Toyota code</label>
+    <input id="q" type="search" placeholder="Search parts" autocomplete="off" spellcheck="false">
+    <button class="btn" id="toggle" aria-expanded="false" aria-controls="list">Parts</button>
+  </div>
+  <div id="list" hidden></div>
+</div>
+<button class="btn" id="alone" hidden>Back to the whole car</button>
+<section id="card" class="panel" aria-live="polite" hidden>
+  <button id="close" aria-label="Close part details"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l12 12M15 3L3 15"/></svg></button>
+  <div id="path"></div>
+  <h2 id="name"></h2>
+  <dl id="info"></dl>
+  <p id="note" hidden></p>
+  <div class="acts">
+    <button class="btn main" id="apart"></button>
+    <button class="btn" id="solo"></button>
+    <button class="btn" id="hide">Hide</button>
+    <a class="btn" id="shop" target="_blank" rel="noopener">Find it on eBay</a>
+  </div>
+  <div id="kids"></div>
+  <div class="acts"><button class="btn" id="wrong" aria-expanded="false" aria-controls="tell">Something wrong here?</button></div>
+  <div id="tell" hidden>
+    <label for="msg">What should be different?</label>
+    <textarea id="msg" placeholder="For example: the 1977 US truck had six bolts here"></textarea>
+    <div class="acts"><button class="btn main" id="copy">Copy note</button></div>
+    <p id="told">Nothing is sent from this page. Copy the note, then paste it <a href="https://forum.ih8mud.com/threads/1976-78-fj40-taken-apart-in-3d-what-did-i-get-wrong.1387414/" target="_blank" rel="noopener">in the IH8MUD thread</a> or <a href="https://youtu.be/hvc776yx-Ys" target="_blank" rel="noopener">under the video</a>.</p>
+    <p id="done" role="status"></p>
+  </div>
+</section>
+<div id="bar" class="panel" hidden>
+  <div id="step"><b id="what"></b><span id="count"></span></div>
+  <button class="btn sq" id="prev" aria-label="Put the last part back"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 3L5 9l6.5 6"/></svg></button>
+  <input id="slide" type="range" min="0" max="1" step="0.01" value="0" aria-label="Take the car apart">
+  <button class="btn sq" id="next" aria-label="Remove the next part"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3L13 9l-6.5 6"/></svg></button>
+  <button class="btn" id="reset">Reset</button>
+</div>
+<footer><a href="https://youtu.be/hvc776yx-Ys" target="_blank" rel="noopener">Watch the video</a> by <a href="https://www.youtube.com/@UnboltedCars" target="_blank" rel="noopener">Unbolted</a>. Not affiliated with Toyota.</footer>
+<div id="tip" hidden></div>
+<div id="load"><p id="loadtext">Loading the car</p><progress id="loadbar" max="1" value="0" aria-label="Loading"></progress></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+const $ = id => document.getElementById(id);
+const fail = t => { $("loadbar").hidden = true; $("loadtext").textContent = t; $("load").hidden = false; };
+const small = matchMedia("(max-width:760px)");
+const calm = matchMedia("(prefers-reduced-motion:reduce)");
+const GROUPS = {body:"Body", interior:"Interior", powertrain:"Engine and drivetrain", ancillaries:"Cooling, fuel, exhaust and brakes", axles:"Axles, springs and steering", wheels:"Wheels", chassis:"Frame and fuel tank"};
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = u => { u = clamp(u); return u * u * (3 - 2 * u); };
+
+async function start() {
+  let T, OrbitControls, RoomEnvironment;
+  try {
+    T = await import("three");
+    ({OrbitControls} = await import("three/addons/controls/OrbitControls.js"));
+    ({RoomEnvironment} = await import("three/addons/environments/RoomEnvironment.js"));
+  } catch (e) { return fail("The 3D library did not load. Check the connection and reload the page."); }
+
+  // ---------------------------------------------------------------- data
+  let car, raw;
+  try {
+    car = await (await fetch("car.json")).json();
+    const res = await fetch("car.bin");
+    if (!res.ok) throw new Error(res.status);
+    const rd = res.body.getReader(), got = []; let n = 0;
+    for (;;) {
+      const {done, value} = await rd.read();
+      if (done) break;
+      got.push(value); n += value.length;
+      $("loadbar").value = n / car.gz;
+      $("loadtext").textContent = `Loading the car, ${(n / 1e6).toFixed(1)} of ${(car.gz / 1e6).toFixed(1)} MB`;
+    }
+    const blob = new Blob(got), head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+    raw = head[0] === 0x1f && head[1] === 0x8b
+      ? await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()
+      : await blob.arrayBuffer();                                    // the server may have unpacked it already
+    if (raw.byteLength !== car.bytes) throw new Error("size");
+  } catch (e) { return fail("The car did not load. Reload the page to try again."); }
+
+  const canvas = $("view");
+  let gl;
+  try { gl = new T.WebGLRenderer({canvas, antialias:true, alpha:true, powerPreference:"high-performance"}); }
+  catch (e) { return fail("This browser cannot show 3D graphics. Try another browser or device."); }
+  gl.setPixelRatio(Math.min(devicePixelRatio, small.matches ? 1.75 : 2));
+  gl.toneMapping = T.NeutralToneMapping; gl.toneMappingExposure = 1.05;
+  gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.shadowMap.autoUpdate = false;
+
+  const scene = new T.Scene();
+  const pm = new T.PMREMGenerator(gl);
+  scene.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture; scene.environmentIntensity = 0.85;
+  const cam = new T.PerspectiveCamera(32, 1, 0.05, 200);
+  const ctl = new OrbitControls(cam, canvas);
+  ctl.enableDamping = !calm.matches; ctl.dampingFactor = 0.12; ctl.maxPolarAngle = Math.PI * 0.98; ctl.minDistance = 0.15; ctl.maxDistance = 90; ctl.zoomToCursor = true;
+  const sun = new T.DirectionalLight(0xffffff, 2.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.012;
+  const fill = new T.DirectionalLight(0xdfe9ff, 0.7); fill.position.set(6, 4, -5);
+  scene.add(sun, sun.target, fill);
+  const floor = new T.Mesh(new T.PlaneGeometry(80, 80), new T.ShadowMaterial({opacity:0.26}));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; floor.raycast = () => {}; scene.add(floor);
+  const world = new T.Group(); world.rotation.x = -Math.PI / 2; scene.add(world);     // the model has Z up
+
+  // ---------------------------------------------------------------- materials
+  const mats = car.mats.map(m => {
+    const c = m.linked ? [0.016, 0.016, 0.017] : m.c, o = {color:new T.Color().setRGB(...c), metalness:m.m, roughness:m.linked ? 0.85 : Math.max(m.r, 0.04)};
+    if (m.glass) return new T.MeshStandardMaterial({color:new T.Color().setRGB(0.55, 0.68, 0.66), metalness:0, roughness:0.05, transparent:true, opacity:0.2, depthWrite:false, side:T.DoubleSide});
+    if (m.t > 0.4) return new T.MeshStandardMaterial({...o, transparent:true, opacity:m.n === "lamp_clear" ? 0.32 : 0.82, depthWrite:m.n !== "lamp_clear"});
+    if (m.k >= 0.6) return new T.MeshPhysicalMaterial({...o, clearcoat:m.k * 0.8, clearcoatRoughness:0.08});
+    return new T.MeshStandardMaterial(o);
+  });
+  const lit = [];
+  const glow = i => lit[i] ||= (() => { const m = mats[i].clone(); m.color.lerp(new T.Color(0xe4560f), 0.82); m.metalness *= 0.25; m.roughness = Math.max(m.roughness, 0.35); m.emissive = new T.Color(0xc23c04); m.emissiveIntensity = 0.16; if (m.transparent) m.opacity = Math.max(m.opacity, 0.45); return m; })();
+
+  // ---------------------------------------------------------------- parts
+  const P = car.parts, N = P.length, byKey = {};
+  P.forEach((p, i) => { p.i = i; p.kids = []; p.mesh = []; byKey[p.k] = p; p.lo = [1e9, 1e9, 1e9]; p.hi = [-1e9, -1e9, -1e9]; });
+  P.forEach(p => { p.up = p.p < 0 ? null : P[p.p]; if (p.up) p.up.kids.push(p); });
+  P.forEach(p => { p.root = p; while (p.root.up) p.root = p.root.up; });
+  const tree = p => [p, ...p.kids.flatMap(tree)];
+  const steps = []; P.forEach(p => { if (!p.up) (steps[p.s] ||= []).push(p); });
+  const S = steps.length;
+  steps.forEach(l => l.forEach((r, j) => { const t = tree(r); t.forEach((p, m) => { p.late = (l.length > 1 ? 0.45 * j / (l.length - 1) : 0); p.lag = t.length > 1 ? 0.12 * m / (t.length - 1) : 0; }); }));
+  P.forEach(p => {
+    const g = p.node = new T.Group(); g.position.set(...p.o); world.add(g);
+    p.O = new T.Vector3(...p.o); p.X = new T.Vector3(...p.x); p.D = new T.Vector3(...p.d); p.F = new T.Vector3(...p.f); p.Q = new T.Quaternion(...p.q); p.e = 0; p.eTo = 0;
+  });
+  for (const [pi, mi, nv, ni, ap, an, ai, big, lo, sc] of car.blocks) {
+    const p = P[pi], g = new T.BufferGeometry();
+    g.setAttribute("position", new T.InterleavedBufferAttribute(new T.InterleavedBuffer(new Uint16Array(raw, ap, nv * 4), 4), 3, 0, false));
+    g.setAttribute("normal", new T.InterleavedBufferAttribute(new T.InterleavedBuffer(new Int8Array(raw, an, nv * 4), 4), 3, 0, true));
+    g.setIndex(new T.BufferAttribute(big ? new Uint32Array(raw, ai, ni) : new Uint16Array(raw, ai, ni), 1));
+    g.computeBoundingBox(); g.computeBoundingSphere();
+    const m = new T.Mesh(g, mats[mi]); m.position.set(...lo); m.scale.setScalar(sc); m.matrixAutoUpdate = false; m.updateMatrix();
+    m.castShadow = !mats[mi].transparent; m.receiveShadow = !small.matches; m.userData = {p, mi}; p.node.add(m); p.mesh.push(m);
+    for (let k = 0; k < 3; k++) { p.lo[k] = Math.min(p.lo[k], lo[k] + g.boundingBox.min.getComponent(k) * sc); p.hi[k] = Math.max(p.hi[k], lo[k] + g.boundingBox.max.getComponent(k) * sc); }
+  }
+  raw = null;
+
+  // ---------------------------------------------------------------- state
+  let v = 0, vTo = 0, sel = null, solo = null, hidden = new Set(), dirty = true, posed = true, fly = null;
+  const I = new T.Quaternion(), a = new T.Vector3(), b = new T.Vector3();
+  function pose() {
+    for (const p of P) {
+      const g = p.node;
+      if (solo) {                                                 // one unit on its own: assembled, or pulled apart
+        g.position.copy(p.O); g.quaternion.identity();
+        for (let c = p; c !== solo && c; c = c.up) if (c.up) g.position.addScaledVector(c.X, c.up.e);
+        continue;
+      }
+      const u = clamp((v - p.s) * 1.45 - p.late) , w = clamp((u - p.lag) / 0.88);
+      if (u <= 0) { g.position.copy(p.O); g.quaternion.identity(); continue; }
+      const stay = p.root.k === "chassis", out = ease(w / 0.4), go = ease((w - 0.25) / 0.75);
+      a.copy(p.O); if (!stay) a.addScaledVector(p.root.D, 0.35 * out);
+      b.lerpVectors(a, p.F, go);
+      if (!stay) b.z += 4 * go * (1 - go) * (0.35 + 0.08 * p.F.distanceTo(p.O));
+      g.position.copy(b); g.quaternion.slerpQuaternions(I, p.Q, go);
+    }
+    const inSolo = solo && new Set(tree(solo));
+    for (const p of P) p.node.visible = inSolo ? inSolo.has(p) : !hidden.has(p);
+    world.updateMatrixWorld(true);
+    floor.visible = !solo; sun.castShadow = !solo; gl.shadowMap.needsUpdate = true;
+  }
+  const box = new T.Box3(), pt = new T.Vector3(), cR = new T.Vector3(), cU = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
+  function corners(list) {                                         // in world axes
+    const out = [];
+    for (const p of list) if (p.mesh.length) for (let k = 0; k < 8; k++) out.push(new T.Vector3(k & 1 ? p.hi[0] : p.lo[0], k & 2 ? p.hi[1] : p.lo[1], k & 4 ? p.hi[2] : p.lo[2]).applyMatrix4(p.node.matrixWorld));
+    return out;
+  }
+  function bounds(list, dir) {                                     // centre, radius, and the distance at which all of it fits
+    const q = corners(list); box.setFromPoints(q);
+    const fit = solo ? 0.92 : small.matches ? 0.95 : 1.02, c = box.getCenter(new T.Vector3()), r = Math.max(0.03, box.getSize(new T.Vector3()).length() / 2);
+    const d = (dir || cam.position.clone().sub(ctl.target)).clone().normalize(), t = Math.tan(cam.fov * Math.PI / 360), tv = t * free.h / size.h * fit, th = t * free.w / size.h * fit;
+    cR.crossVectors(UP, d).normalize(); cU.crossVectors(d, cR);
+    let far = 0.12;
+    for (const w of q) { pt.copy(w).sub(c); const z = pt.dot(d); far = Math.max(far, z + Math.abs(pt.dot(cR)) / th, z + Math.abs(pt.dot(cU)) / tv); }
+    return {c, r, far};
+  }
+
+  // the picture is centred in what the panels leave free
+  const size = {w:1, h:1}, free = {w:1, h:1};
+  function resize() {
+    const w = innerWidth, h = innerHeight; size.w = w; size.h = h;
+    gl.setSize(w, h, false); cam.aspect = w / h;
+    const open = !$("card").hidden, low = small.matches;
+    const right = !low && (open || !$("list").hidden) ? 350 : 0, bottom = low ? (open ? $("card").offsetHeight + 150 : 140) : 120, top = low ? 60 : 30;
+    free.w = w - right; free.h = Math.max(160, h - bottom - top);
+    cam.setViewOffset(w, h, right / 2, (bottom - top) / 2, w, h); cam.updateProjectionMatrix(); dirty = true;
+  }
+  function frame(list, dir, quick) {
+    const d = (dir || cam.position.clone().sub(ctl.target)).normalize(), {c, far} = list ? bounds(list, d) : view(d);
+    fly = {t:quick || calm.matches ? 1 : 0, p0:cam.position.clone(), c0:ctl.target.clone(), c1:c, p1:c.clone().addScaledVector(d, far)};
+    dirty = true;
+  }
+  const carDir = () => new T.Vector3(-0.78, small.matches ? 0.36 : 0.30, 0.72);
+
+  // while the car comes apart the camera backs away to keep everything in view, and keeps the viewer's own angle
+  // (while few parts are off, the view stays closer to the car than to the parts already on the floor)
+  let last = null, home = null;
+  function view(dir) {
+    const b = bounds(all, dir); home ||= b;
+    const d = (dir || cam.position.clone().sub(ctl.target)).clone(), k = 0.3 + 0.7 * v / S, near = Math.min(b.far, homeFar(d));
+    return {c:home.c.clone().lerp(b.c, k), r:b.r, lc:b.c, far:near + (b.far - near) * k};
+  }
+  let hf = null, hfk = "";
+  function homeFar(d) {                                            // the complete car from this angle, worked out once per angle
+    d.normalize(); const key = [d.x, d.y, d.z].map(x => x.toFixed(2)) + free.w + "," + free.h;
+    if (key !== hfk) { hfk = key; const keep = P.map(p => [p.node.position.clone(), p.node.quaternion.clone()]);
+      P.forEach(p => { p.node.position.copy(p.O); p.node.quaternion.identity(); }); world.updateMatrixWorld(true); hf = bounds(all, d).far;
+      P.forEach((p, i) => { p.node.position.copy(keep[i][0]); p.node.quaternion.copy(keep[i][1]); }); world.updateMatrixWorld(true); }
+    return hf;
+  }
+  const all = P.filter(p => p.mesh.length);
+  function follow() {
+    const now = view();
+    if (last) {
+      const k = now.far / last.far, off = cam.position.clone().sub(ctl.target).multiplyScalar(k);
+      ctl.target.add(now.c.clone().sub(last.c)); cam.position.copy(ctl.target).add(off);
+    }
+    last = now;
+  }
+  function light() {
+    const {c, r} = solo ? bounds(tree(solo)) : last ? {c:last.lc, r:last.r} : bounds(all), s = sun.shadow.camera;
+    sun.target.position.copy(c); sun.position.copy(c).add(new T.Vector3(-0.45, 1, 0.5).normalize().multiplyScalar(r * 2.2));
+    s.left = s.bottom = -r * 1.05; s.right = s.top = r * 1.05; s.near = r * 0.4; s.far = r * 4.2; s.updateProjectionMatrix();
+  }
+
+  // ---------------------------------------------------------------- words
+  const names = l => l.map(p => p.l).join("; ");
+  function words() {
+    const at = Math.round(vTo * 100) / 100, k = Math.ceil(at - 0.001);
+    $("what").textContent = k === 0 ? "Drag the slider to take it apart" : k >= S && at >= S - 0.01 ? "Everything is on the floor" : names(steps[k - 1]);
+    $("what").title = $("what").textContent;
+    $("count").textContent = `${k} of ${S}`;
+    $("slide").value = vTo; $("slide").setAttribute("aria-valuetext", `Step ${k} of ${S}. ${$("what").textContent}`);
+    $("prev").disabled = vTo <= 0; $("next").disabled = vTo >= S;
+    $("reset").textContent = hidden.size ? `Reset, ${hidden.size} hidden` : "Reset";
+  }
+  function el(tag, text, on) { const e = document.createElement(tag); e.textContent = text; if (on) { e.type = "button"; e.onclick = on; } return e; }
+  function card() {
+    const p = sel; $("card").hidden = !p; $("sub").hidden = !!p; $("yt").hidden = !!solo || (small.matches && !!p);
+    if (p) {
+      const up = []; for (let c = p.up; c; c = c.up) up.unshift(c);
+      $("path").replaceChildren(...(up.length ? up.flatMap((c, i) => [i ? el("span", "/") : "", el("button", c.l, () => pick(c))]) : [el("span", GROUPS[p.g] || "")]));
+      $("name").textContent = p.l;
+      const rows = Object.entries(p.i_ || {}); if (p.c) rows.push(["Toyota code", p.c]);
+      $("info").replaceChildren(...rows.flatMap(([k, t]) => [el("dt", k.charAt(0) + k.slice(1).toLowerCase()), el("dd", t.charAt(0).toUpperCase() + t.slice(1))]));
+      $("info").hidden = !rows.length;
+      $("note").hidden = !p.w; $("note").textContent = p.w || "";
+      const open = solo && p.eTo > 0;
+      $("apart").hidden = !p.kids.length; $("apart").textContent = open ? "Put together" : "Take apart";
+      $("solo").textContent = solo === p ? "Show in the car" : "Show alone";
+      $("hide").hidden = !!solo;
+      $("shop").href = "https://www.ebay.com/sch/i.html?_nkw=" + encodeURIComponent("Toyota Land Cruiser FJ40 " + p.l.replace(/, (left|right|front left|front right|rear left|rear right|No\. \d)$/, "").replace(/[(),]/g, " "));
+      $("kids").replaceChildren(...p.kids.map(c => el("button", c.l, () => pick(c))));
+      $("wrong").setAttribute("aria-expanded", "false"); $("tell").hidden = true; $("msg").value = notes[p.k] || "";
+      $("done").textContent = "";
+      $("card").scrollTop = 0;
+    }
+    resize();
+  }
+  P.forEach(p => { p.i_ = p.info; });
+  const notes = {};
+
+  // ---------------------------------------------------------------- actions
+  const ghost = new T.MeshBasicMaterial({color:0xe4560f, transparent:true, opacity:0.3, depthTest:false, depthWrite:false}); let ghosts = [];
+  function paint() {                                               // the chosen part is orange, and shows faintly through whatever covers it
+    for (const g of ghosts) g.removeFromParent(); ghosts = [];
+    const on = sel && new Set(tree(sel));
+    for (const p of P) for (const m of p.mesh) m.material = on && on.has(p) && sel !== solo ? glow(m.userData.mi) : mats[m.userData.mi];
+    ghost.opacity = on && on.size > 8 ? 0.07 : 0.28;
+    if (on && !solo) for (const p of on) for (const m of p.mesh) {
+      const g = new T.Mesh(m.geometry, ghost); g.matrixAutoUpdate = false; g.matrix.copy(m.matrix); g.renderOrder = 9; g.raycast = () => {}; g.userData = m.userData; p.node.add(g); g.updateMatrixWorld(true); ghosts.push(g);
+    }
+    dirty = true;
+  }
+  function pick(p, look) {
+    sel = p;
+    if (p && !solo) for (let c = p; c; c = c.up) hidden.delete(c);
+    if (p && solo && !tree(solo).includes(p)) leave();
+    paint(); card(); posed = true; words();
+    if (look && p) { pose(); frame(tree(p)); }
+  }
+  function enter(p) {
+    if (solo !== p) P.forEach(c => { c.e = c.eTo = 0; });
+    solo = p; posed = true; pose(); $("alone").hidden = false; $("bar").hidden = true;
+    paint(); card(); frame(tree(p));
+  }
+  function leave() {
+    if (!solo) return;
+    solo = null; P.forEach(c => { c.e = c.eTo = 0; }); $("alone").hidden = true; $("bar").hidden = false; posed = true; pose(); last = view(); frame(null);
+    paint(); card();
+  }
+  function go(to) { if (solo) leave(); vTo = clamp(to, 0, S); words(); dirty = true; }
+  $("apart").onclick = () => {
+    const p = sel, on = !(solo && p.eTo > 0);
+    if (!solo || !tree(solo).includes(p)) enter(p);
+    p.eTo = on ? 1 : 0; dirty = true;
+    const keep = P.map(c => c.e); P.forEach(c => { c.e = c.eTo; }); pose(); frame(tree(solo)); P.forEach((c, i) => { c.e = keep[i]; }); posed = true;
+    card();
+  };
+  $("solo").onclick = () => solo === sel ? leave() : enter(sel);
+  $("alone").onclick = leave;
+  $("hide").onclick = () => { tree(sel).forEach(p => hidden.add(p)); posed = true; pick(null); words(); };
+  $("close").onclick = () => { pick(null); canvas.focus({preventScroll:true}); };
+  $("slide").max = S; $("slide").oninput = e => { vTo = +e.target.value; if (Math.abs(vTo - Math.round(vTo)) < 0.06) vTo = Math.round(vTo); words(); dirty = true; };
+  $("next").onclick = () => go(Math.floor(vTo + 0.001) + 1);
+  $("prev").onclick = () => go(Math.ceil(vTo - 0.001) - 1);
+  $("reset").onclick = () => { hidden.clear(); sel = null; if (solo) leave(); v = vTo = 0; posed = true; pose(); paint(); card(); words(); last = view(carDir()); frame(null, carDir()); };
+  $("wrong").onclick = () => { const on = $("tell").hidden; $("tell").hidden = !on; $("wrong").setAttribute("aria-expanded", on); if (on) { $("msg").focus({preventScroll:true}); $("tell").scrollIntoView({block:"nearest"}); } resize(); };
+  $("msg").oninput = e => { notes[sel.k] = e.target.value; };
+  $("copy").onclick = async () => {
+    const up = []; for (let c = sel.up; c; c = c.up) up.unshift(c.l);
+    const text = `FJ40 3D model, ${[...up, sel.l].join(" > ")}${sel.c ? ` (Toyota code ${sel.c})` : ""} [${sel.k}]\n${$("msg").value.trim() || "Something is wrong here."}`;
+    try { await navigator.clipboard.writeText(text); $("done").textContent = "Copied."; }
+    catch (e) { $("msg").value = text; notes[sel.k] = text; $("msg").focus(); $("msg").select(); $("done").textContent = "Copying is blocked here. The note is selected above, copy it by hand."; }
+  };
+
+  // ---------------------------------------------------------------- list
+  function list() {
+    const q = $("q").value.trim().toLowerCase(), out = [];
+    const row = p => { const e = el("button", p.l, () => { shut(); $("q").value = ""; pick(p, true); }); if (p.up) { const s = document.createElement("small"); s.textContent = p.up.l; e.append(s); } return e; };
+    if (q) {
+      const w = q.split(/\s+/), hit = P.filter(p => { const s = (p.l + " " + p.c + " " + (p.up ? p.up.l : "")).toLowerCase(); return w.every(x => s.includes(x)); });
+      hit.sort((x, y) => (y.l.toLowerCase().startsWith(q) - x.l.toLowerCase().startsWith(q)) || x.l.length - y.l.length);
+      if (!hit.length) out.push(el("p", "No part with that name. Try a shorter word."));
+      hit.slice(0, 60).forEach(p => out.push(row(p)));
+    } else for (const [g, t] of Object.entries(GROUPS)) { out.push(el("h2", t)); P.filter(p => !p.up && p.g === g).sort((x, y) => x.l.localeCompare(y.l)).forEach(p => out.push(row(p))); }
+    $("list").replaceChildren(...out);
+  }
+  function openList() { if (!$("list").hidden) return; $("list").hidden = false; $("find").classList.add("open"); $("toggle").textContent = "Close"; $("toggle").setAttribute("aria-expanded", "true"); $("find").style.zIndex = 3; list(); resize(); }
+  function shut() { $("list").hidden = true; $("find").classList.remove("open"); $("toggle").textContent = "Parts"; $("toggle").setAttribute("aria-expanded", "false"); $("find").style.zIndex = ""; resize(); }
+  $("q").onfocus = openList; $("q").oninput = () => { openList(); list(); };
+  $("toggle").onclick = () => $("list").hidden ? (openList(), $("q").focus()) : shut();
+  $("q").onkeydown = e => { if (e.key === "Enter") { const f = $("list").querySelector("button"); if (f && $("q").value.trim()) f.click(); } };
+  addEventListener("keydown", e => {
+    if (e.key === "Escape") { if (!$("list").hidden) { shut(); $("q").blur(); } else if (sel) pick(null); else leave(); }
+    if (e.target === canvas && !solo) { if (e.key === "ArrowRight") $("next").click(); if (e.key === "ArrowLeft") $("prev").click(); }
+  });
+
+  // ---------------------------------------------------------------- pointer
+  const ray = new T.Raycaster(), m2 = new T.Vector2();
+  function at(x, y) {
+    ray.setFromCamera(m2.set(x / size.w * 2 - 1, 1 - y / size.h * 2), cam);
+    const vis = []; for (const p of P) if (p.node.visible) vis.push(...p.mesh);
+    const h = ray.intersectObjects(vis, false)[0];
+    return h ? h.object.userData.p : null;
+  }
+  let down = null, idle = 0, pointers = 0;
+  canvas.addEventListener("pointerdown", e => { pointers++; down = pointers === 1 ? [e.clientX, e.clientY, performance.now()] : null; $("tip").hidden = true; fly = null; if (!$("list").hidden) shut(); });
+  addEventListener("pointerup", e => { pointers = Math.max(0, pointers - 1); if (e.target !== canvas || !down) return; const [x, y, t] = down; down = null;
+    if (Math.hypot(e.clientX - x, e.clientY - y) < 6 && performance.now() - t < 600) pick(at(e.clientX, e.clientY)); });
+  addEventListener("pointercancel", () => { pointers = 0; down = null; });
+  canvas.addEventListener("dblclick", e => { const p = at(e.clientX, e.clientY); if (p) pick(p, true); });
+  canvas.addEventListener("pointermove", e => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(idle); $("tip").hidden = true;
+    if (e.buttons) return;
+    const x = e.clientX, y = e.clientY;
+    idle = setTimeout(() => { const p = at(x, y); canvas.style.cursor = p ? "pointer" : ""; if (!p) return;
+      const t = $("tip"); t.textContent = p.l; t.hidden = false; const w = t.offsetWidth; t.style.transform = `translate(${clamp(x + 14, 4, size.w - w - 4)}px,${Math.max(4, y - 38)}px)`; }, 90);
+  });
+  canvas.addEventListener("pointerleave", () => { clearTimeout(idle); $("tip").hidden = true; });
+  ctl.addEventListener("change", () => { dirty = true; });
+  addEventListener("resize", resize); small.addEventListener("change", resize);
+  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); fail("The 3D view stopped. Reload the page."); });
+
+  // ---------------------------------------------------------------- loop: draws only when something changes
+  let t0 = performance.now();
+  function tick(t) {
+    requestAnimationFrame(tick);
+    const dt = Math.min(0.05, (t - t0) / 1000); t0 = t;
+    if (v !== vTo) {
+      const gap = vTo - v, step = Math.max(Math.abs(gap) * 5, 0.75) * dt;
+      v = calm.matches || Math.abs(gap) <= step ? vTo : v + Math.sign(gap) * step;
+      if (!solo) { pose(); follow(); light(); posed = false; } dirty = true;
+    }
+    if (solo) for (const p of P) if (p.e !== p.eTo) { const s = dt / 0.8; p.e = calm.matches || Math.abs(p.eTo - p.e) <= s ? p.eTo : p.e + Math.sign(p.eTo - p.e) * s; posed = true; }
+    if (posed) { pose(); light(); posed = false; dirty = true; }
+    if (fly) {
+      fly.t = Math.min(1, fly.t + dt / 0.8); const u = ease(fly.t);
+      cam.position.lerpVectors(fly.p0, fly.p1, u); ctl.target.lerpVectors(fly.c0, fly.c1, u); if (fly.t >= 1) fly = null; dirty = true;
+    }
+    ctl.update();
+    if (dirty) { const d = cam.position.distanceTo(ctl.target); cam.near = Math.max(0.01, d * 0.02); cam.far = d * 12 + 40; cam.updateProjectionMatrix();
+      floor.material.opacity = +getComputedStyle(document.documentElement).getPropertyValue("--shade") || 0.26;
+      gl.render(scene, cam); dirty = false; }
+  }
+  new ResizeObserver(resize).observe($("card"));
+  $("sub").textContent = `1977, US market, 2F engine. ${small.matches ? "Tap" : "Click"} any of ${N} parts.`;
+  $("bar").hidden = false; resize(); pose(); last = view(carDir()); words(); frame(null, carDir(), true); light();
+  $("load").hidden = true;
+  const want = decodeURIComponent(location.hash.slice(1)); if (byKey[want]) pick(byKey[want], true);
+  requestAnimationFrame(tick);
+  window.fj40 = {pick:k => pick(byKey[k], true), go, state:() => ({v, vTo, sel:sel && sel.k, solo:solo && solo.k, draws:gl.info.render.calls, tris:gl.info.render.triangles})};
+}
+start();
+</script>
+</body>
+</html>

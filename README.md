@@ -1,0 +1,22 @@
+# Unbolted
+
+3D-машины, которые разбираются по деталям: ролики для YouTube и интерактивная страница.
+
+| Папка | Что внутри |
+|---|---|
+| `scripts/` | модели машин, анимация, рендер, звук, графика, Shorts, выгрузка для сайта |
+| `scripts/<car>/` | всё про одну машину: `defender`, `fj40` (`fj40_v1`, `fj40_v2` — версии вышедших роликов), `porsche911` |
+| `web/` | страница FJ40 (`fj40/`), библиотеки (`vendor/`), сайт для Cloudflare (`unbolted/`) |
+
+Здесь только код и сайт. Рендеры, файлы Blender, звук, музыка, переводы, сверка с каталогами и чужие
+материалы хранятся отдельно, поэтому скрипты звука и субтитров без них целиком не запустятся.
+
+## Сайт
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P scripts/build.py -- --car fj40 --out build/fj40_web.blend
+/Applications/Blender.app/Contents/MacOS/Blender -b build/fj40_web.blend --factory-startup -P scripts/web_export.py -- --out web/fj40 --tris 700000
+.venv/bin/python scripts/web_pack.py web/fj40
+python3 scripts/web_site.py
+cd web/unbolted && npx wrangler@4 deploy
+```

@@ -1,0 +1,25 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+.wrangler/
+node_modules/
+*.blend1
+# heavy or rebuilt by the scripts
+renders/
+build/*
+!build/*labels*.json
+!build/why/
+build/why/*
+!build/why/*.json
+web/unbolted/public/
+# not ours to share: catalog pages, drawings, photos
+refs/
+# rebuilt by the scripts, except the source music
+audio/*
+!audio/fj40/
+audio/fj40/*
+!audio/fj40/*.mp3
+!audio/lyria/
+audio/lyria/*
+!audio/lyria/*.mp3
