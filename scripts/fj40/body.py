@@ -91,7 +91,9 @@ TUMBLE = (S.Y_BODY - S.Y_ROOF_GUTTER) / (S.Z_GUTTER - ZC)
 RC = 0.100                       # plan radius of the rear corners
 Y_POST = 0.555                   # half width of the rear door opening
 Z_RD0 = 0.705                    # bottom edge of the rear doors
-Z_RAIL = 1.836                   # underside of the roof rails over the doors
+Z_RAIL = 1.836                   # underside of the roof rails over the doors (their hemmed outer edge)
+DOOR_ROOF_BOLTS = (1.150, 1.420, 1.690)      # X of the bolts from the rail over the door into the roof
+PIN = (1.8235, 0.0215)           # centring pin under the hardtop's front pillar: X, distance inboard of the body side
 X_RAIL_F = 1.030                 # front ends of the roof rails
 X_TUN_END = 1.443                # rear end of the tunnel opening in the floor
 X_STEP_L = 1.460                 # riser to the load floor left of Y_STEP; right of it is the tank well
@@ -1202,6 +1204,7 @@ def rear_path(sy, xf, y_end=Y_POST, n=10):
     return p if sy < 0 else [(x, -y) for x, y in reversed(p)]
 
 
+LAMP_HOLE = 0.044                # the bolt hole in the pointed end of the tail lamp's plate, outside the lamp: just past the end of the cross-member
 X_WALL = 0.862                   # the upright panel under the windscreen (55702) that the cowl's crown (55701) runs into
 
 
@@ -1443,7 +1446,8 @@ def build_tub():
         # rear door post and the rail the hardtop stands on
         lib.box(f"tub_rear_post_{sn}", XR - 0.040, XR - SK, sy * Y_POST, sy * (Y_POST + 0.030), Z_RD0 - GAP, ZC - 0.004, mat=BODY, asm=a,
                 bevel=0.002)
-        wall(f"tub_rail_{sn}", offset_poly(rear_path(sy, S.X_DOOR_REAR + 0.006), SK), 0.034, ZC - 0.004, ZC, mat=BODY, asm=a)
+        tr_ = wall(f"tub_rail_{sn}", offset_poly(rear_path(sy, S.X_DOOR_REAR + 0.006), SK), 0.034, ZC - 0.004, ZC, mat=BODY, asm=a)
+        lib.boolean_cut(tr_, [ccyl((PIN[0], sy * (YB - PIN[1]), ZC - 0.02), (PIN[0], sy * (YB - PIN[1]), ZC + 0.01), 0.0098, seg=24)])       # the hardtop's pin goes in here
         # louvres ahead of the door: seven hooded slots
         lv = []
         for x0, x1, z in louv:
@@ -1471,9 +1475,9 @@ def build_tub():
         # 81550 (fig. 81-55): amber outside, red in the middle, clear inside under one grid; the black plate behind ends in a
         # blunt point with a hole (photos 20, 21 and 27); widths measured on photo 21
         yo, yi, zc, h = 0.740, 0.492, 0.595, 0.039
-        plate = lib.fillet2d([(yi - 0.018, zc - h - 0.008, 0.004), (yo + 0.016, zc - h - 0.018, 0.010), (yo + 0.050, zc - 0.014, 0.006), (yo + 0.050, zc + 0.012, 0.006),
+        plate = lib.fillet2d([(yi - 0.018, zc - h - 0.008, 0.004), (yo + 0.016, zc - h - 0.018, 0.010), (yo + 0.058, zc - 0.014, 0.006), (yo + 0.058, zc + 0.012, 0.006),
                               (yo + 0.022, zc + h + 0.007, 0.008), (yi - 0.018, zc + h + 0.007, 0.004)], n=5)
-        lib.prism(f"tail_bracket_{sn}", [(sy * u, v) for u, v in plate], "YZ", xt, xt + 0.004, holes=[lib.circle2d(sy * (yo + 0.034), zc, 0.0042, 18)], mat="plastic_black",
+        lib.prism(f"tail_bracket_{sn}", [(sy * u, v) for u, v in plate], "YZ", xt, xt + 0.004, holes=[lib.circle2d(sy * (yo + LAMP_HOLE), zc, 0.0042, 18)], mat="plastic_black",
                   asm=lc, bevel=0.001)
         ends = lambda d0, d1, r0, r1, g=0.0: [(sy * u, v) for u, v in lib.fillet2d([(d0 + g, zc - h + g, r0), (d1 - g, zc - h + g, r1), (d1 - g, zc + h - g, r1), (d0 + g, zc + h - g, r0)], n=6)]
         lib.prism(f"tail_body_{sn}", ends(yi, yo, 0.010, 0.010), "YZ", xt + 0.004, xt + 0.030, mat="plastic_black", asm=lc, bevel=0.002)
@@ -1485,16 +1489,48 @@ def build_tub():
         lib.join(f"tail_screws_{sn}", [lib.cyl("k", (xt + 0.0535, sy * u, zc + v), (xt + 0.0562, sy * u, zc + v), 0.0040, seg=18, edge=0.0006, mat="zinc")
                                        for u, v in ((yo - 0.0075, 0.0), (0.622, h - 0.0075), (0.622, -h + 0.0075))], asm=lc)
 
-        # steel cap behind the lamp, on the front of the cross-member (owner of a 1979 BJ40, IH8MUD, 22 Dec 2026). Not found in figs. 81-11 and
-        # 52-53: place and shape by eye
-        lcp = Asm(f"body_lamp_cap_{sn}", f"Tail lamp splash cap, {side_}", G, parent=lc, out=(-1, 0, -0.3), info={"Material": "Steel", "Function": "Shields the lamp's wiring from spray off the wheel"})
-        xc1 = S.X_CHASSIS_REAR - 0.0655
-        cp = lib.box(f"lamp_cap_{sn}", xc1 - 0.034, xc1, sy * 0.572, sy * 0.722, 0.5505, 0.5870, mat="steel_dark", bevel=0.004)
-        lib.boolean_cut(cp, [cbox(xc1 - 0.0324, xc1 + 0.01, *sorted((sy * 0.5736, sy * 0.7204)), 0.5521, 0.5854)])
-        lcp.add(cp)
-        for k, y in enumerate((0.5625, 0.7315)):
-            lib.box(f"lamp_cap_ear_{sn}_{k}", xc1 - 0.0016, xc1, *sorted((sy * (y - 0.0095), sy * (y + 0.0095))), 0.558, 0.580, mat="steel_dark", asm=lcp, bevel=0.0004)
-            lib.cyl(f"lamp_cap_screw_{sn}_{k}", (xc1 - 0.0050, sy * y, 0.569), (xc1 - 0.0016, sy * y, 0.569), 0.0050, seg=6, mat="zinc", asm=lcp, smooth=None)
+        # steel guard ahead of the lamp: a flat ear on the lamp's plate, a slope round the end of the cross-member, a channel along its front
+        # face and an upright flange on the side of the rail; three bolts. Shape after a photo of the part fitted and loose that an owner of a
+        # 1979 BJ40 posted (IH8MUD, 23 Dec 2026); not found in figs. 81-11 and 52-53, so the sizes are fitted to the frame
+        lcp = Asm(f"body_lamp_cap_{sn}", f"Tail lamp splash cap, {side_}", G, parent=lc, out=(-1, 0, -0.3), info={
+            "Material": "Pressed steel", "Function": "Shields the lamp's wiring from spray off the wheel", "Fixing": "One bolt to the lamp plate, two to the side of the frame"})
+        t, xe, yh = 0.0018, xt - 0.0002, yo + LAMP_HOLE
+        yr = C.yo(2.920)
+        # stations along the guard: plan position of its front face, lip depth, bottom, top
+        st = [(xe - t, yo + 0.0565, t, zc - 0.013, zc + 0.013), (xe - t, yo + 0.052, t, zc - 0.018, zc + 0.018), (xe - t, yo + 0.036, t, zc - 0.025, zc + 0.025),
+              (xe - 0.0060, 0.7715, 0.0030, zc - 0.028, zc + 0.024), (2.972, 0.7560, 0.0072, 0.5600, 0.6160), (2.940, 0.7350, 0.0145, 0.5515, 0.6105),
+              (2.9145, 0.7185, 0.0205, 0.5480, 0.6088), (2.9068, 0.7110, 0.0240, 0.5475, 0.6085), (2.9050, 0.7020, 0.0268, 0.5475, 0.6085),
+              (2.9050, 0.6200, 0.0268, 0.5475, 0.6085), (2.9050, yr + 0.0010, 0.0268, 0.5475, 0.6085)]
+        secs = []
+        for k, (x, y, d, z0, z1) in enumerate(st):
+            a_, b_ = Vector(st[max(k - 1, 0)][:2]), Vector(st[min(k + 1, len(st) - 1)][:2])
+            e_ = (b_ - a_).normalized()
+            n_ = Vector((-e_.y, e_.x))                                    # toward the cross-member
+            if k in (5, 6, 7):                                            # at the bend the lips run together in one inner corner
+                n_ = Vector((2.9322 + 0.0010 * (k == 5), 0.7040 + 0.0010 * (6 - k))) - Vector((x, y))
+                d = n_.length
+                n_.normalize()
+            r, bow = min(0.0075, 0.75 * d), 0.0025 * min(d / 0.02, 1.0)
+            c45, zm_ = r * 0.293, (z0 + z1) / 2
+            outer = [(d, z1), (r, z1), (c45, z1 - c45), (0.0, z1 - r), (-bow, zm_), (0.0, z0 + r), (c45, z0 + c45), (r, z0), (d, z0)]
+            r2 = max(r - t, 0.0003)
+            c45 = t + r2 * 0.293
+            q = min(t, 0.45 * (z1 - z0))
+            inner = [(d + 0.0002, z0 + q), (t + r2, z0 + q), (c45, z0 + q + r2 * 0.293), (t, z0 + q + r2), (t - bow, zm_), (t, z1 - q - r2), (c45, z1 - q - r2 * 0.293), (t + r2, z1 - q), (d + 0.0002, z1 - q)]
+            if d < 2.5 * t:                                               # the ear: a flat plate
+                outer = [(0.0, z1 - (z1 - z0) * j_ / 8) for j_ in range(9)]
+                inner = [(t, z0 + (z1 - z0) * j_ / 8) for j_ in range(9)]
+            secs.append([(x + n_.x * u, sy * (y + n_.y * u), v) for u, v in outer + inner])
+        cp = lib.loft(f"lamp_cap_{sn}", secs, mat=C.BLK, smooth=40)
+        lib.boolean_cut(cp, [lib.cyl("c", (xt - 0.02, sy * yh, zc), (xt + 0.01, sy * yh, zc), 0.0042, seg=18)])
+        fl_ = lib.prism(f"lamp_cap_flange_{sn}", lib.fillet2d([(2.9050, 0.5480, 0.002), (2.9300, 0.5480, 0.004), (2.9335, 0.6080, 0.004), (2.9335, 0.6610, 0.010),
+                                                               (2.9110, 0.6610, 0.008), (2.9050, 0.6085, 0.004)], n=5), "XZ", sy * (yr + 0.0004), sy * (yr + 0.0004 + t), mat=C.BLK, bevel=0.0005)
+        lib.join(f"lamp_cap_{sn}", [cp, fl_], asm=lcp)
+        yb_ = yr + 0.0004 + t
+        lib.join(f"lamp_cap_bolts_{sn}", [lib.cyl("b", (xe - t, sy * yh, zc), (xe - t - 0.0016, sy * yh, zc), 0.0072, seg=20, mat="zinc"),
+                                          lib.cyl("b", (xe - t - 0.0014, sy * yh, zc), (xe - t - 0.0060, sy * yh, zc), 0.0052, seg=6, mat="zinc", smooth=None)]
+                 + [q for z in (0.6240, 0.6480) for q in (lib.cyl("b", (2.9215, sy * yb_, z), (2.9215, sy * (yb_ + 0.0016), z), 0.0080, seg=20, mat="zinc"),
+                                                          lib.cyl("b", (2.9215, sy * (yb_ + 0.0014), z), (2.9215, sy * (yb_ + 0.0065), z), 0.0060, seg=6, mat="zinc", smooth=None))], asm=lcp)
 
         mk = Asm(f"body_marker_R_{sn}", f"Rear side marker, {side_}", G, parent=a, out=(0, sy, 0), info={"Lens": "Red"})
         lib.box(f"marker_R_body_{sn}", 2.882, 2.914, sy * (YB - 0.022), sy * YB, 1.028, 1.038, mat="plastic_black", asm=mk, bevel=0.002)
@@ -1833,7 +1869,7 @@ ROOF_BOLTS = {}                      # filled by build_hardtop, used by build_ro
 def build_hardtop(sy, sn, side_):
     a = Asm(f"body_hardtop_{sn}", f"Hardtop side, {side_}", G, out=(0, sy, 0.3), info={
         "Material": "Pressed steel",
-        "Windows": "Side window with a pop-out vent, curved corner glass",
+        "Windows": "Side window with a pop-out vent, curved corner glass", "Centering": "A pin under the front pillar goes into the tub",
     })
     zg = S.Z_GUTTER
     path = rear_path(sy, S.X_DOOR_REAR - JOG)
@@ -1843,14 +1879,46 @@ def build_hardtop(sy, sn, side_):
                          cprism([(1.70, 1.0), (S.X_DOOR_REAR, 1.0), (S.X_DOOR_REAR, Z_SLAB + 0.030), (S.X_DOOR_REAR - JOG, Z_SLAB + 0.060), (1.70, Z_SLAB + 0.060)], "XZ", -1, 1)])
     a.add(tilt(pn))
     Y = lambda d: sy * (YB - d)
-    # the rail over the door is a part of its own with its own rubber (owner of a 1979 BJ40, IH8MUD, 22 Dec 2026); its number was not
-    # found in figs. 61-51, 61-53 and 67-51
+    # the rail over the door is a part of its own, with a second, smaller one closing it from inside (owner of a 1979 BJ40, IH8MUD, 22 and
+    # 23 Dec 2026). Shape: photos of the aftermarket "front door upper support panel" (face 0.07 of the length high, slots and studs at the
+    # measured fractions) and of the rail and its cover on and off a 1969 FJ40 (IH8MUD thread 1221544): the roof bolts go through its top
+    # flange. No number for either in figs. 61-51, 61-53 and 67-51
     rl = Asm(f"body_roof_rail_{sn}", f"Roof side rail above the door, {side_}", G, parent=a, out=(-0.5, 0.3 * sy, 0.6), info={
-        "Location": "Between the windshield frame and the hardtop side",
+        "Material": "Pressed steel", "Location": "Between the windshield frame and the hardtop side", "Fixing": "Three bolts up into the roof, a screw at the pillar",
     })
-    rail_ = side(lib.prism(f"hardtop_rail_{sn}", [(X_RAIL_F, Z_RAIL), (S.X_DOOR_REAR - 0.0005, Z_RAIL), (S.X_DOOR_REAR - 0.0005, zp_), (1.0635, zp_), (1.0635, 1.8458), (X_RAIL_F, 1.8458)], "XZ",
-                   *sorted((Y(0.040), Y(0.002))), mat=BODY, asm=rl, bevel=0.0010))
-    side(lib.box(f"roof_rail_strip_{sn}", X_RAIL_F + 0.012, S.X_DOOR_REAR - JOG - 0.006, *sorted((Y(0.0120), Y(0.0035))), 1.8323, Z_RAIL - 0.0001, mat="rubber", asm=rl, bevel=0.0008))
+    xr1, zt_, t = S.X_DOOR_REAR - 0.0005, 1.8458, 0.0016
+    DF, DI, ZB = 0.0415, 0.0540, 1.7935                          # the face stands just behind the door's seal; inner edge, bottom
+    L_ = xr1 - X_RAIL_F
+    fx = lambda f: xr1 - f * L_                                   # fraction of the length from the rear end
+    slab = lambda x0, x1, d0, d1, z0, z1, bv=0.0004: lib.box("r", x0, x1, *sorted((Y(d1), Y(d0))), z0, z1, mat=BODY, bevel=bv)
+    fc = lib.prism("r", lib.fillet2d([(X_RAIL_F, zt_, 0.001), (X_RAIL_F, ZB + 0.024, 0.016), (X_RAIL_F + 0.030, ZB, 0.022), (xr1 - 0.010, ZB, 0.004), (xr1, ZB + 0.010, 0.004), (xr1, zt_, 0.001)], n=8),
+                   "XZ", *sorted((Y(DF), Y(DF + t))), mat=BODY, bevel=0.0004,
+                   holes=[lib.rect2d(fx(f) - 0.0075, fx(f) + 0.0075, 1.8155, 1.8235, 0.0039, 5) for f in (0.066, 0.313, 0.560, 0.806, 0.866)]
+                   + [lib.rect2d(fx(0.956) - 0.0100, fx(0.956) + 0.0100, 1.8080, 1.8300, 0.0095, 8)])
+    tf = lib.prism("r", [(X_RAIL_F, Y(0.0045)), (S.X_DOOR_REAR - JOG - 0.0006, Y(0.0045)), (xr1, Y(0.0045)), (xr1, Y(DI)), (X_RAIL_F + 0.040, Y(DI)), (X_RAIL_F + 0.040, Y(DF + t)), (X_RAIL_F, Y(DF + t))],
+                   "XY", zt_ - t, zt_, mat=BODY, bevel=0.0004, holes=[lib.circle2d(fx(f), Y(0.0495), 0.0030, 12) for f in (0.155, 0.850)] + [lib.circle2d(x, Y(0.0200), 0.0036, 16) for x in DOOR_ROOF_BOLTS])       # the roof bolts' holes: cut here, a cut in the joined mesh left the cutters standing
+    rail_ = [fc, tf, slab(X_RAIL_F, S.X_DOOR_REAR - JOG - 0.0006, 0.0020, 0.0046, Z_RAIL, zt_),             # hemmed outer edge: it holds the rubber strip
+             slab(X_RAIL_F, S.X_DOOR_REAR - JOG - 0.0006, 0.0020, 0.0110, Z_RAIL, Z_RAIL + t),
+             slab(X_RAIL_F + 0.040, xr1 - 0.006, DF + 0.0002, DI, ZB, ZB + t), slab(X_RAIL_F + 0.040, xr1 - 0.006, DI - t, DI, ZB, ZB + 0.0070)]
+    lug = lib.prism("r", lib.fillet2d([(xr1 - 0.022, 1.797, 0.001), (S.X_DOOR_REAR + 0.024, 1.799, 0.005), (S.X_DOOR_REAR + 0.024, 1.816, 0.005), (xr1 - 0.022, 1.820, 0.001)], n=5), "XZ",
+                    *sorted((Y(0.0450), Y(0.0450 + t))), mat=BODY, bevel=0.0004)
+    rail_ += [lug, slab(xr1 - 0.022, xr1 - 0.004, DF + t - 0.0003, 0.0453, 1.798, 1.819)]
+    rail_ = side(lib.join(f"hardtop_rail_{sn}", rail_, asm=rl))
+    studs = [side(lib.join("s", [lib.cyl("s", (fx(f), Y(0.0490), zt_ - 0.0002), (fx(f), Y(0.0490), zt_ + 0.0014), 0.0068, seg=18, mat="zinc"),
+                                 lib.cyl("s", (fx(f), Y(0.0490), zt_), (fx(f), Y(0.0490), zt_ + 0.0105), 0.0029, seg=12, mat="zinc")])) for f in (0.045, 0.505)]
+    lib.join(f"roof_rail_studs_{sn}", studs, asm=rl)
+    side(lib.join(f"roof_rail_screw_{sn}", [lib.cyl("s", (S.X_DOOR_REAR + 0.014, Y(0.0450 + t), 1.8075), (S.X_DOOR_REAR + 0.014, Y(0.0482 + t), 1.8075), 0.0052, seg=18, mat="zinc", edge=0.0008)], asm=rl))
+    side(lib.box(f"roof_rail_strip_{sn}", X_RAIL_F + 0.012, S.X_DOOR_REAR - JOG - 0.006, *sorted((Y(0.0108), Y(0.0032))), 1.8323, Z_RAIL - 0.0001, mat="rubber", asm=rl, bevel=0.0008))
+    # the smaller piece: a folded strip that closes the rail from inside, its bottom leg under the rail's
+    rc = Asm(f"body_roof_rail_cover_{sn}", f"Inner cover of the rail above the door, {side_}", G, parent=rl, out=(0, -0.5 * sy, -0.8), info={
+        "Material": "Pressed steel", "Location": "Closes the rail from inside the cab"})
+    xa, xb, tc = X_RAIL_F + 0.047, xr1 - 0.026, 0.0012
+    o_ = lib.fillet2d([(DF + 0.0030, ZB - 0.0003 - tc, 0), (DI + 0.0004 + tc, ZB - 0.0003 - tc, 0.0075), (DI + 0.0004 + tc, 1.8385, 0)], n=6)
+    i_ = lib.fillet2d([(DF + 0.0030, ZB - 0.0003, 0), (DI + 0.0004, ZB - 0.0003, 0.0063), (DI + 0.0004, 1.8385, 0)], n=6)
+    ring_ = [(d, z) for d, z in o_] + [(d, z) for d, z in reversed(i_)]
+    side(lib.loft(f"roof_rail_cover_{sn}", [[(x, Y(d), z) for d, z in ring_] for x in (xa, xb)], mat=BODY, asm=rc, smooth=35))
+    side(lib.join(f"roof_rail_cover_screws_{sn}", [lib.cyl("s", (x, Y(0.0478), ZB - 0.0003 - tc), (x, Y(0.0478), ZB - 0.0024 - tc), 0.0040, seg=16, mat="zinc", edge=0.0006)
+                                                   for x in (xa + 0.040, (xa + xb) / 2, xb - 0.040)], asm=rc))
     tilt(lib.box(f"hardtop_pillar_{sn}", S.X_DOOR_REAR, S.X_DOOR_REAR + 0.045, Y(SK + 0.040), Y(SK), ZC + 0.004, zp_ - 0.0005, mat=BODY, asm=a,
                  bevel=0.003))
     tilt(lib.box(f"hardtop_rear_post_{sn}", XR - 0.040, XR - SK, sy * Y_POST, sy * (Y_POST + 0.030), ZC + 0.004, zp_ - 0.0005, mat=BODY, asm=a,
@@ -1860,19 +1928,27 @@ def build_hardtop(sy, sn, side_):
     topf = wall(f"hardtop_top_flange_{sn}", offset_poly(base, SK), 0.030, zp_ - 0.003, zp_, mat=BODY, asm=a)
     # 61539 (fig. 61-51): packing between the hardtop side and the tub; six screws 91665-40625 a side hold the panel down
     pk = Asm(f"body_hardtop_packing_{sn}", f"Hardtop side to tub packing, {side_}", G, parent=a, out=(0, 0.25 * sy, -1), info={"Material": "Rubber", "Location": "Between the hardtop side and the body tub"})
-    pack = wall(f"hardtop_packing_{sn}", offset_poly(base, -0.0006), 0.034, ZC + 0.0002, ZC + 0.0038, mat="rubber", asm=pk)
+    pack = wall(f"hardtop_packing_{sn}", offset_poly(rear_path(sy, S.X_DOOR_REAR + 0.0490), -0.0006), 0.034, ZC + 0.0002, ZC + 0.0038, mat="rubber", asm=pk)
     ends = [0.060, 0.300, 0.540, 0.780, 1.020, -0.060]
     hb = plan_points(base, SK + 0.017, ends if sy < 0 else [-u for u in ends])
     for ob in (sill, pack):
         bolt_holes(ob, hb, ZC - 0.002, ZC + 0.012)
+    # 65839 (fig. 61-51): the small rubber plate ahead of the packing; the pin under the front pillar goes through its hole into the tub
+    # (shape: photo of the part, IH8MUD, 23 Dec 2026: hole 0.6 x 0.47 of its width, one side slanted, a small notch)
+    lib.lathe(f"hardtop_pin_{sn}", [(0.0, 0.0), (0.0125, 0.0), (0.0125, 0.0024), (0.0082, 0.0028), (0.0082, 0.0440), (0.0050, 0.0540), (0.0, 0.0540)],
+              origin=(PIN[0], sy * (YB - PIN[1]), ZC + 0.0044), axis=(0, 0, -1), seg=28, mat="steel", asm=a, smooth=40)
+    sp = Asm(f"body_hardtop_spacer_{sn}", f"Hardtop pillar spacer, {side_}", G, parent=a, out=(0, 0.25 * sy, -1), info={"Material": "Rubber", "Location": "Around the centering pin under the front pillar"})
+    xs0, xs1 = S.X_DOOR_REAR + 0.0008, S.X_DOOR_REAR + 0.0478
+    lib.prism(f"hardtop_spacer_{sn}", [(x, Y(d)) for x, d in lib.fillet2d([(xs0, 0.0004, 0.003), (xs1, 0.0004, 0.002), (xs1, 0.0280, 0.004), (xs1 - 0.0110, 0.0430, 0.004), (xs0 + 0.0050, 0.0430, 0.002),
+                                                                          (xs0 + 0.0050, 0.0390, 0.001), (xs0, 0.0390, 0.002)], n=5)], "XY", ZC + 0.0002, ZC + 0.0018, mat="rubber", asm=sp, bevel=0.0004,
+              holes=[[(PIN[0] + 0.0140 * math.cos(u), Y(PIN[1]) + 0.0110 * math.sin(u)) for u in (2 * math.pi * k / 32 for k in range(32))]])
     sb = Asm(f"body_hardtop_bolts_{sn}", f"Hardtop side bolts, {side_}", G, parent=a, out=(0, -0.2 * sy, 1), info={"Quantity": "6 each side", "Size": "M6 x 25 mm"})
     m6(f"hardtop_bolts_{sn}", hb, ZC + 0.008, 1, 0.025, asm=sb)
     ROOF_BOLTS[sn] = rb = plan_points(base, SK + 0.017, [u if sy < 0 else -u for u in (0.050, 0.180, 0.320, 0.460, 0.600, 0.740, 0.880, 1.020, 1.140)])
     tb = [(x, _lean(y, zg)) for x, y in rb]
     tilt(topf)
     bolt_holes(topf, tb, zg - 0.02, zg + 0.01)
-    db = [(x, sy * (yb(x) - 0.020 - (Z_RAIL - ZC) * TUMBLE)) for x in (1.150, 1.420, 1.690)]
-    bolt_holes(rail_, db, Z_RAIL - 0.01, zg + 0.01)
+    db = [(x, sy * (yb(x) - 0.020 - (Z_RAIL - ZC) * TUMBLE)) for x in DOOR_ROOF_BOLTS]
     ROOF_BOLTS[sn] = (tb, db)
 
     w = Asm(f"body_side_window_{sn}", f"Side window and vent pane, {side_}", G, parent=a, out=(0, sy, 0), info={"Type": "Fixed front pane, pop-out vent behind it"})
@@ -1970,7 +2046,7 @@ def build_roof():
     bolt_holes(pck, side_b + door_b + rear, zg - 0.01, zg + 0.01)
     bolt_holes(rh, rear, 1.79, zg + 0.01)
     m6("roof_bolts_sides", side_b, zg - 0.0070, -1, 0.0095, asm=rb)
-    m6("roof_bolts_doors", door_b, Z_RAIL, -1, 0.0165, asm=rb, h=0.0030)
+    m6("roof_bolts_doors", door_b, 1.8458 - 0.0016, -1, 0.0083, asm=rb, h=0.0030)      # under the rail's top flange
     m6("roof_bolts_rear", rear, 1.806, -1, 0.0465, asm=rb, h=0.0030)
 
     hl_ = Asm("body_headlining", "Headlining", G, parent=a, out=(0, 0, -1))

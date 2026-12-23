@@ -413,7 +413,7 @@ def _frame():
         xc = X_CMR[0] + 0.001
         for nm, pts, z in (("diagonal", [(2.700, yi(2.700) - 0.012), (2.700, yi(2.700) + 0.004), (2.800, yi(2.800) + 0.004), (xc, 0.375),
                                          (xc, 0.300)], 0.582),
-                           ("gusset", [(2.860, yo(2.860) - 0.002), (xc, 0.740), (xc, 0.640), (2.905, yo(2.905) - 0.002)], 0.590)):
+                           ("gusset", [(2.860, yo(2.860) - 0.002), (xc, 0.706), (xc, 0.625), (2.905, yo(2.905) - 0.002)], 0.612)):       # over the tail lamp's splash guard
             P_ = [(x, sy * y) for x, y in pts]
             obs = [lib.prism("p", P_, "XY", z, z + 0.004, mat=BLK, bevel=0.001)]
             edges = ((2, 3), (4, 0)) if nm == "diagonal" else ((0, 1), (2, 3))
@@ -510,6 +510,9 @@ def _frame():
     cr = lib.prism("crossmember_rear", lib.rect2d(-Y_CMR, Y_CMR, zr0, zr1, r=0.010), "YZ", xr, X, mat=BLK, bevel=0.005, holes=holes)
     lib.boolean_cut(cr, [lib.cyl("c", (BODY_MOUNTS[4][0], sy * BODY_MOUNTS[4][1], zr1 - 0.03), (BODY_MOUNTS[4][0], sy * BODY_MOUNTS[4][1], zr1 + 0.01),
                                  0.0090, seg=16) for sy in (-1, 1)])
+    # the front corners of its ends are cut back: the splash guards of the tail lamps slope round them (photo of a fitted guard, IH8MUD, 23 Dec 2026)
+    lib.boolean_cut(cr, [lib.prism("c", [(xr - 0.02, sy * (Y_CMR - (X - 0.0010 - xr) - 0.02)), (xr - 0.02, sy * (Y_CMR + 0.02)), (X - 0.0010 + 0.02, sy * (Y_CMR + 0.02))], "XY", zr0 - 0.02, zr1 + 0.02, bevel=0.0)
+                         for sy in (-1, 1)])
     ch.add(cr)
     obs = [lib.prism("p", lib.rect2d(-0.066, 0.066, 0.578, 0.658, r=0.010), "YZ", X, X + 0.008, mat=BLK, bevel=0.0015,
                      holes=[lib.circle2d(y, z, 0.0062, 12) for y in (-0.045, 0.045) for z in (0.594, 0.642)]),
@@ -559,6 +562,7 @@ def _frame():
                        r=0.0042, h=0.004, asm=bs)
 
     _engine_cover(ch)
+    _engine_side_covers(ch)
     _transfer_cover(ch)
     return ch
 
@@ -668,7 +672,8 @@ def _engine_cover(ch):
             bm.faces.new((up[i][j], up[i][j + 1], lo[i][j + 1], lo[i][j]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     plate = lib.obj_from_bm("engine_cover_sheet", bm, mat=BLK, smooth=50)
-    lib.boolean_cut(plate, [lib.prism("c", lib.rect2d(-0.212, -0.172, -0.247, -0.187, r=0.012), "XY", z0 - 0.02, z0 + 0.02, bevel=0.0)])
+    lib.boolean_cut(plate, [lib.prism("c", lib.rect2d(-0.212, -0.172, -0.247, -0.187, r=0.012), "XY", z0 - 0.02, z0 + 0.02, bevel=0.0)]
+                    + [lib.cyl("c", (ESC_X, y, z0 - 0.02), (ESC_X, y, z0 + 0.02), 0.0046, seg=16) for y in ESC_Y])
     ec.add(plate)
     obs, pts = [], []
     for sy in (-1, 1):                                                        # turned-up ends with two bolts into each rail
@@ -681,6 +686,92 @@ def _engine_cover(ch):
     hp = [lib.prism("p", lib.rect2d(-0.222, -0.162, -0.257, -0.177, r=0.008), "XY", z0 - t - 0.0024, z0 - t - 0.0004, mat=BLK, bevel=0.0006)]
     hp += [lib.cyl("b", (-0.192, y, z0 - t - 0.0022), (-0.192, y, z0 - t - 0.0070), 0.0055, seg=6, mat="zinc") for y in (-0.252, -0.182)]
     lib.join("engine_cover_hole_plate", hp, asm=ec)
+
+
+ESC_X, ESC_Y = -0.1335, (0.2350, -0.2350)     # bolts that hold the front edges of the side covers to cover 51441
+
+
+def _engine_side_covers(ch):
+    """Covers 51443 (right) and 51444 (left), fig. 51-52 (MB8983B, 6903 - 8007), asked for by the owner of a 1979 BJ40 (IH8MUD, 23 Dec 2026):
+    shallow pans on both sides of the oil pan behind cover 51441. Outlines as in the figure, scaled by the width of 51441 (1.6 mm per pixel):
+    the right one is longer and stepped on its outer side (clear of the engine mount bracket and the fuel hoses), the left one is a short
+    wedge; a bolt 91651-40825 from above holds the raised rear end. Heights and the tabs on the rails are fitted to this model."""
+    t, z0 = 0.0016, 0.5404                    # underside of the floor, level with cover 51441
+    ss = lambda v: (lambda q: q * q * (3 - 2 * q))(min(max(v, 0.0), 1.0))
+    x0 = -0.1500
+    for sn, side_, sy, plan, xt, yb in (
+            ("R", "right", 1, [(x0, 0.1960, 0.006), (x0, 0.3050, 0.003), (-0.0020, 0.3050, 0.010), (0.0200, 0.2380, 0.012), (0.1600, 0.2380, 0.012), (0.1720, 0.2860, 0.010),
+                               (0.2480, 0.2860, 0.012), (0.2620, 0.1620, 0.012), (-0.1160, 0.1620, 0.012)], 0.2100, 0.2640),
+            ("L", "left", -1, [(x0, 0.2060, 0.006), (x0, 0.3050, 0.003), (-0.0100, 0.3050, 0.020), (0.1420, 0.2820, 0.014), (0.1560, 0.1980, 0.014), (0.0300, 0.1840, 0.030),
+                               (-0.1160, 0.1840, 0.012)], 0.1080, 0.2640)):
+        sc = Asm(f"chassis_engine_side_cover_{sn}", f"Engine under cover, {side_} side", "chassis", parent=ch, out=(0, 0, -1),
+                 info={"Type": "Pressed steel", "Location": "Beside the oil pan, behind the front cover", "Fixing": "Bolted to the front cover and to the side rail"})
+        P = lib.fillet2d(plan, n=6)
+        n = len(P)
+        area = sum(P[i - 1][0] * P[i][1] - P[i][0] * P[i - 1][1] for i in range(n))
+        sg = 1 if area > 0 else -1
+
+        def off(d):                                                       # outline drawn in by d
+            out = []
+            for i in range(n):
+                a, b, c = Vector(P[i - 1]), Vector(P[i]), Vector(P[(i + 1) % n])
+                n1, n2 = (Vector((-(q - p).y, (q - p).x)).normalized() * sg for p, q in ((a, b), (b, c)))
+                m = (n1 + n2).normalized()
+                out.append(b + m * (d / max(m.dot(n1), 0.5)))
+            return out
+
+        def rim(x, y):                                                    # height of the turned-up edge: none where it lies on 51441, low under the mount bracket
+            h = 0.0165 * ss((x + 0.112) / 0.030)
+            if sn == "R":
+                h = h * (1 - ss((y - 0.180) / 0.018) * (1 - ss((x - 0.012) / 0.018)))
+            return h
+
+        def lift(x):                                                      # the front lip lies on 51441, the rear end on the rail's tab
+            return 0.0050 * (1 - ss((x + 0.1190) / 0.0110)) + 0.0114 * ss((x - (xt - 0.050)) / 0.022)
+
+        r = 0.0045
+        prof = [(r, 0.0, 0), (r * 0.293, r * 0.293, 0), (0.0, r, 0), (0.0, r, 1), (t, r, 1), (t, r, 0), (t + (r - t) * 0.293, t + (r - t) * 0.293, 0), (r, t, 0)]
+        bm = bmesh.new()
+        loops = []
+        for d, z, top in prof:
+            row = []
+            for q, p in zip(off(d), P):
+                h = rim(*p)
+                zz = z + h * top if h > 0.004 else min(z, t) + h * top    # no rim: just the edge of the sheet
+                row.append(bm.verts.new((q.x, q.y, z0 + zz)))
+            loops.append(row)
+        for A, B_ in zip(loops, loops[1:]):
+            for j in range(n):
+                k = (j + 1) % n
+                bm.faces.new((A[j], A[k], B_[k], B_[j]))
+        for lp in (loops[0], loops[-1]):
+            es = [bm.edges.get((lp[j], lp[(j + 1) % n])) for j in range(n)]
+            bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=es)
+        for x in [-0.1190 + 0.0022 * k for k in range(6)] + [xt - 0.050 + 0.0022 * k for k in range(11)]:
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(x, 0, 0), plane_no=(1, 0, 0), dist=1e-6)
+        for v in bm.verts:
+            v.co.z += lift(v.co.x)
+            v.co.y *= sy
+        pan = lib.obj_from_bm(f"engine_side_cover_{sn}", bm, mat=BLK, smooth=40)
+        zr, zf = z0 + lift(xt) + t, z0 + lift(ESC_X) + t
+        holes = [lib.cyl("c", (ESC_X, sy * ESC_Y[0], z0 - 0.01), (ESC_X, sy * ESC_Y[0], z0 + 0.02), 0.0046, seg=16), lib.cyl("c", (xt, sy * yb, zr - 0.01), (xt, sy * yb, zr + 0.01), 0.0046, seg=16)]
+        holes += [lib.cyl("c", (x, sy * 0.2100, z0 - 0.01), (x, sy * 0.2100, z0 + 0.01), 0.0055, seg=18) for x in ((-0.060, 0.045) if sn == "R" else (-0.060, 0.010))]      # drain holes along the inner edge
+        lib.boolean_cut(pan, holes)
+        # the pad pressed round the bolt
+        pad = lib.prism("p", lib.rect2d(xt - 0.018, xt + 0.018, *sorted((sy * (yb - 0.022), sy * (yb + 0.014))), 0.006, 5), "XY", zr - 0.0002, zr + 0.0014, mat=BLK, bevel=0.0010,
+                        holes=[lib.circle2d(xt, sy * yb, 0.0046, 16)])
+        pan = lib.join(f"engine_side_cover_{sn}", [pan, pad], asm=sc)
+        pan.modifiers.new("WN", "WEIGHTED_NORMAL").keep_sharp = True       # the flat floor must read as flat
+        bolt = lambda x, y, z, up: [lib.cyl("b", (x, y, z), (x, y, z + up * 0.0016), 0.0085, seg=20, mat="zinc"), lib.cyl("b", (x, y, z + up * 0.0014), (x, y, z + up * 0.0070), 0.0065, seg=6, mat="zinc", smooth=None),
+                                    lib.cyl("b", (x, y, z), (x, y, z - up * 0.0160), 0.0039, seg=12, mat="zinc")]
+        lib.join(f"engine_side_cover_bolts_{sn}", bolt(xt, sy * yb, zr + 0.0014, 1) + bolt(ESC_X, sy * ESC_Y[0], 0.5450 - 0.0022, -1), asm=sc)
+        # tab on the inner face of the rail with a weld nut under it
+        zt = zr - t - 0.0004
+        lib.join(f"engine_cover_tab_{sn}", [
+            lib.prism("p", lib.fillet2d([(xt - 0.018, sy * (YI + 0.001), 0), (xt + 0.018, sy * (YI + 0.001), 0), (xt + 0.014, sy * (yb - 0.012), 0.008), (xt - 0.014, sy * (yb - 0.012), 0.008)], n=5), "XY", zt - 0.0030, zt,
+                      mat=BLK, bevel=0.0006, holes=[lib.circle2d(xt, sy * yb, 0.0044, 16)]),
+            lib.box("p", xt - 0.018, xt + 0.018, sy * (YI - 0.0030), sy * (YI + 0.001), zt - 0.0030, zt + 0.0130, mat=BLK, bevel=0.0006),
+            lib.ring("p", (xt, sy * yb, zt - 0.0085), (xt, sy * yb, zt - 0.0028), 0.0072, 0.0044, seg=6, mat=BLK)], asm=ch)
 
 
 # --------------------------------------------------------------------------

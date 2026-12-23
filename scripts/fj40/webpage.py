@@ -63,8 +63,12 @@ INFO = {      # added to what the model says, or put right after the owners' rem
 LABELS = {"trn_tc_case": "Transfer case housing"}
 
 NOTES = {     # what is not certain is said on the page
-    "body_lamp_cap": "Added from an owner's description. It was not found in the parts catalog, so its shape and place are approximate.",
-    "body_roof_rail": "Shown as a separate part on an owner's advice. Its own catalog number was not found.",
+    "body_lamp_cap": "The shape follows photos of the part posted by an owner. It was not found in the parts catalog, so the sizes are approximate.",
+    "body_roof_rail": "The shape follows photos of the part. Its own catalog number was not found, so the sizes are approximate.",
+    "body_roof_rail_cover": "The shape follows photos of the part from a 1969 FJ40. Its own catalog number was not found, so the sizes are approximate.",
+    "body_hardtop_packing": "One piece on this body. The separate rear corner rubbers (64834, 64835) belong to the version with a lift gate.",
+    "body_hardtop_spacer": "The shape follows a photo of the part. The size is approximate.",
+    "chassis_engine_side_cover": "The outline follows the catalog figure. The exact size and the tabs on the frame are approximate.",
     "body_splash_guard": "Outline and five screws follow the catalog figure. The exact size is approximate.",
     "body_roof_bolts": "The count and sizes are from the catalog. The spacing is approximate.",
     "body_hardtop_bolts": "The count and size are from the catalog. The spacing is approximate.",
@@ -79,7 +83,7 @@ CODES = {
     "body_bonnet": "53301", "body_splash_guard": "53752, 53752A",
     "body_bib": "53160", "body_bezel": "53111", "body_grille": "53011", "body_tub": "55701", "body_reflectors": "81910", "body_cowl_vent": "55781", "body_windscreen": "56301", "body_windscreen_glass": "56111",
     "body_windscreen_hinges": "56306, 56307", "body_windscreen_base_seal": "56211, 56214", "body_windscreen_top_seal": "63161", "body_door_check": "69141", "body_roof": "63100", "body_roof_packing": "63162", "body_roof_bolts": "91666-40625, 91666-40630",
-    "body_hardtop_packing": "61539", "body_hardtop_bolts": "91665-40625", "body_dome_lamp": "81240", "body_rear_door": "67005",
+    "body_hardtop_packing": "61539", "body_hardtop_spacer": "65839", "chassis_engine_cover": "51441, 51405", "body_hardtop_bolts": "91665-40625", "body_dome_lamp": "81240", "body_rear_door": "67005",
     "body_spare_carrier": "51900", "int_dash": "55301", "int_dash_pad": "55404", "int_dash_pad_lower": "55492, 55493, 55494", "int_radio_cover": "55453", "int_glovebox": "55510",
     "int_dash_warning_lamp": "81850", "int_dash_heater_lamp": "81930", "int_heater": "87150", "int_tunnel": "58260", "int_mat_F": "58511", "int_mat_R": "58551",
     "int_roll_bar": "74820", "int_jack": "09110", "int_horn_switches": "45129, 45131, 45189", "ax_rear_diff_cover": "42109", "ax_rear_diff_cover_gasket": "42183",
@@ -88,7 +92,7 @@ CODES = {
 
 SIDES = {     # right, left
     "body_wing": ("53801", "53802"), "body_wing_panel": ("53303", "53304"), "body_lamps_F": ("81510", "81520"), "body_lamps_R": ("81550", "81560"), "body_marker_R": ("81750", "81760"),
-    "body_door": ("67001", "67002"), "body_door_trim": ("67601", "67602"), "body_door_seal": ("67861", "67862"), "body_hardtop": ("61510", "61520"), "int_sun_visor": ("74310", "74320"),
+    "body_door": ("67001", "67002"), "body_door_trim": ("67601", "67602"), "body_door_seal": ("67861", "67862"), "body_hardtop": ("61510", "61520"), "int_sun_visor": ("74310", "74320"), "chassis_engine_side_cover": ("51443", "51444"),
 }
 
 
@@ -139,8 +143,9 @@ STEPS = [      # the page's own order: (part, the part whose step it joins); a l
     (["trn_vacuum_pipes", "anc_choke_cable", "anc_heater_blower", "anc_fuel_lines"], "body_tub"),      # they hang on the firewall and the inner fenders: nothing may stay in the air
     ("int_mat_F", "int_pedals"), ("anc_cooling_hoses", "anc_radiator"),      # the pedals and levers stand on the mat, the hoses hang between radiator and engine
     ("anc_emission", "anc_battery"), ("ax_spring_FR", "ax_spring_FL"), ("ax_front_axle", "ax_spring_FL"), ("ax_spring_RL", "ax_rear_axle"), ("ax_spring_RR", "ax_rear_axle"),      # an axle has no hold without its springs
+    ("trn_transfer", "trn_gearbox"),      # the transfer case is bolted to the transmission: alone it would hang in the air (web_float.py)
 ]
-ORDER = {"anc_cooling_hoses": -1, "int_mat_F": 1}      # inside a step: -1 leaves first (hoses off, then the radiator), 1 leaves last (the pedals stand on the mat)
+ORDER = {"anc_cooling_hoses": -1, "int_mat_F": 1, "trn_transfer": -1}      # inside a step: -1 leaves first (hoses off, then the radiator), 1 leaves last (the pedals stand on the mat)
 STANDS = ("wheel_FL", ((0.72, -0.335), (0.72, 0.335), (1.56, -0.335), (1.56, 0.335)))      # from this step on the frame rests on axle stands, as in the video
 
 def _both(d):      # the same on the right-hand side
@@ -156,7 +161,7 @@ SPREAD = {     # exploded views in the order in which the parts really come off
 }
 
 WORDS = {     # more words for one part, by key
-    "body_tub": "rocker panel sill wheel well quarter panel floor firewall cowl body shell", "chassis": "cross member rail ladder", "chassis_skid_plate": "skid plate", "chassis_engine_cover": "skid plate splash pan", "trn_tc_side_cover": "winch",
+    "body_tub": "rocker panel sill wheel well quarter panel floor firewall cowl body shell", "chassis": "cross member rail ladder", "chassis_skid_plate": "skid plate", "chassis_engine_cover": "skid plate splash pan", "chassis_engine_side_cover": "engine guard side guard splash pan skid plate", "body_lamp_cap": "splash guard mud guard lamp guard", "body_roof_rail": "drip rail door header upper support panel", "body_hardtop_spacer": "rubber pad locating pin centring pin", "trn_tc_side_cover": "winch",
     "eng_fan": "belt fan clutch", "ax_hub": "wheel bearing", "int_ip_combo": "gauges water temp oil pressure fuel amp meter", "int_ip_speedo": "gauge odometer", "body_lamps_F": "lens", "body_lamps_R": "lens", "body_side_window": "quarter glass sliding window",
     "int_seat_FL_headrest": "headrest", "int_seat_FR_headrest": "headrest", "anc_exh_tailpipe": "tail pipe", "body_wipers": "blade arm", "body_door_trim": "door panel card", "ax_steering_damper": "stabilizer", "trn_clutch_cover": "clutch", "eng_block": "short block",
     "eng_engine": "cylinder block long block", "body_cowl_vent": "air intake", "int_ip_lamps": "high beam", "body_bib": "grille surround front panel",
