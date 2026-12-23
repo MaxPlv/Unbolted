@@ -24,8 +24,12 @@ ap.add_argument("--tris", type=float, default=700e3)
 ap.add_argument("--fine", type=float, default=0.003)       # how far a light mesh may stand off the full one, as a share of its middle size
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 W = importlib.import_module(f"{D.CAR_NAME}.webpage")
+D.LAY_FLAT = (*getattr(D, "LAY_FLAT", ()), *getattr(W, "LAY_FLAT", ()))       # parts to lay on their flat side, see animate.py
 os.makedirs(a.out, exist_ok=True)
 
+for name, (to, like) in getattr(W, "MOVE", {}).items():      # a piece that stays with another part on the page, painted like the object `like`
+    ob = bpy.data.objects[name]; at = ob.matrix_world.copy(); ob.parent = bpy.data.objects["ASM_" + to]; ob.matrix_world = at
+    if like: ob.material_slots[0].material = bpy.data.objects[like].material_slots[0].material
 nodes = A.load_nodes()
 acts = A.make_acts(nodes)
 A.layout(acts)
@@ -198,6 +202,11 @@ print(f"[web] {len(saved)} meshes kept finer than their share, +{sum(x[0] for x 
 r4 = lambda v: [round(float(x), 4) for x in v]
 off.update({k_: v for k_, v in getattr(W, "SPREAD", {}).items() if k_ in nodes})
 steps = [[r.key for r in act["roots"]] for act in acts]
+APART = getattr(W, "APART", ())                          # inner parts that are units of their own on the page: they come off at another time than what they belong to
+if APART: steps.append(list(APART))
+if hasattr(W, "PLAN"):                                    # the car's own full order for the page
+    assert sorted(k_ for s_ in W.PLAN for k_ in s_) == sorted(k_ for s_ in steps for k_ in s_), set(k_ for s_ in W.PLAN for k_ in s_) ^ set(k_ for s_ in steps for k_ in s_)
+    steps = W.PLAN
 for what, at in getattr(W, "STEPS", []):
     l = what if isinstance(what, list) else [what]
     steps = [[k_ for k_ in s_ if k_ not in l] for s_ in steps]; i_ = next(i for i, s_ in enumerate(steps) if at in s_)
@@ -211,9 +220,10 @@ for act in acts:
         for n in r.subtree():
             info = W.facts(n.key, n.info)
             q = n.QF
-            asm.append(dict(k=n.key, l=W.label(n.key, n.label), h=W.words(n.key), g=n.group, p=kid[n.parent.key] if n.parent else -1, info=info, c=W.code(n.key), w=W.note(n.key), n=len(n.meshes), o=r4(n.c0),
-                            x=r4(off.get(n.key, (0, 0, 0))), d=r4(n.out) if n.out is not None else [0, 0, 1], f=r4(n.PF), q=[round(q.x, 5), round(q.y, 5), round(q.z, 5), round(q.w, 5)], s=act_i))
+            asm.append(dict(k=n.key, l=W.label(n.key, n.label), h=W.words(n.key), g=n.group, p=kid[n.parent.key] if n.parent and n.key not in APART else -1, info=info, c=W.code(n.key), w=W.note(n.key), n=len(n.meshes), o=r4(n.c0),
+                            x=r4(off.get(n.key, (0, 0, 0)) if n.key not in APART else (0, 0, 0)), d=r4(n.out) if n.out is not None else [0, 0, 1], f=r4(n.PF), q=[round(q.x, 5), round(q.y, 5), round(q.z, 5), round(q.w, 5)], s=step_of[n.key] if n.key in APART else act_i))
             if n.key in getattr(W, "ORDER", {}): asm[-1]["j"] = W.ORDER[n.key]
+            elif hasattr(W, "PLAN") and (not n.parent or n.key in APART): asm[-1]["j"] = steps[asm[-1]["s"]].index(n.key)
 assert [x["k"] for x in asm] == keys
 raw = b"".join(buf)
 # the file holds differences from vertex to vertex, low and high bytes apart: gzip packs that far better (unpack() in the page undoes it)

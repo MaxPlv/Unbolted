@@ -2,8 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>FJ40 parts explorer</title>
-<meta name="claude:search" content="Interactive 3D model of a 1977 US-market Toyota Land Cruiser FJ40. Rotate it, take it apart step by step, click any of 456 parts to see its name and details, search parts by name or Toyota catalog code, and copy a correction note for the forum thread.">
+<title>{{title}}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,6 +31,7 @@ button{cursor:pointer}
 header{position:absolute;left:20px;top:16px;max-width:min(460px,46vw);pointer-events:none}
 h1{font-size:22px;line-height:1.15;font-weight:600;margin:0;text-wrap:balance}
 header p{margin:4px 0 0;color:var(--soft);font-size:15px}
+header p a{pointer-events:auto;color:inherit}
 header .btn{margin-top:10px;pointer-events:auto}
 header h1,header p,footer{text-shadow:0 0 5px var(--stage),0 0 5px var(--stage),0 0 10px var(--stage),0 0 10px var(--stage)}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px}
@@ -119,16 +119,16 @@ footer a{color:inherit}
 </style>
 </head>
 <body>
-<canvas id="view" tabindex="0" aria-label="3D model of a Land Cruiser FJ40. Drag to rotate, scroll or pinch to zoom, click a part to see its name. All parts are also in the list next to the search field."></canvas>
+<canvas id="view" tabindex="0" aria-label="3D model of {{aria}}. Drag to rotate, scroll or pinch to zoom, click a part to see its name. All parts are also in the list next to the search field."></canvas>
 <header>
-  <h1>Land Cruiser FJ40, part by part</h1>
-  <p id="sub">1977, US market, 2F engine</p>
+  <h1>{{h1}}</h1>
+  <p id="sub">{{sub}}, {{parts}} parts. {{others}}</p>
   <a class="btn" id="yt" href="https://www.youtube.com/@UnboltedCars" target="_blank" rel="noopener"><svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true"><rect width="22" height="16" rx="4.5" fill="var(--mark)"/><path d="M8.8 4.4v7.2L15 8z" fill="var(--mark-ink)"/></svg>Unbolted on YouTube</a>
   <button class="btn" id="alone" hidden>Back to the whole car</button>
 </header>
 <div id="find" class="panel" hidden>
   <div class="row">
-    <label class="sr" for="q">Search parts by name or Toyota code</label>
+    <label class="sr" for="q">Search parts by name or {{codes}}</label>
     <input id="q" type="search" enterkeyhint="search" placeholder="Search parts" autocomplete="off" spellcheck="false">
     <button class="btn" id="toggle" aria-expanded="false" aria-controls="list">Parts</button>
   </div>
@@ -150,9 +150,9 @@ footer a{color:inherit}
   <div class="acts"><button class="btn" id="wrong" aria-expanded="false" aria-controls="tell">Something wrong here?</button></div>
   <div id="tell" hidden>
     <label for="msg">What should be different?</label>
-    <textarea id="msg" placeholder="For example: the 1977 US truck had six bolts here"></textarea>
+    <textarea id="msg" placeholder="For example: {{example}}"></textarea>
     <div class="acts"><button class="btn main" id="copy">Copy note</button></div>
-    <p id="told" role="status">Nothing is sent from this page. Copy the note, then paste it <a href="https://forum.ih8mud.com/threads/1976-78-fj40-taken-apart-in-3d-what-did-i-get-wrong.1387414/" target="_blank" rel="noopener">in the IH8MUD thread</a> or <a href="https://youtu.be/hvc776yx-Ys" target="_blank" rel="noopener">under the video</a>.</p>
+    <p id="told" role="status">Nothing is sent from this page. Copy the note, then paste it {{told}}.</p>
   </div>
 </section>
 <div id="dock" hidden>
@@ -165,19 +165,21 @@ footer a{color:inherit}
   <button class="btn" id="reset">Reset</button>
 </div>
 </div>
-<footer><a href="https://youtu.be/hvc776yx-Ys" target="_blank" rel="noopener">Watch the video</a> by <a href="https://www.youtube.com/@UnboltedCars" target="_blank" rel="noopener">Unbolted</a>. Not affiliated with Toyota.</footer>
+<footer><a href="{{video}}" target="_blank" rel="noopener">Watch the video</a> by <a href="https://www.youtube.com/@UnboltedCars" target="_blank" rel="noopener">Unbolted</a>. Not affiliated with {{maker}}.</footer>
 <div id="tip" hidden></div>
-<div id="load"><p id="loadtext">Loading the car</p><progress id="loadbar" max="1" value="0" aria-label="Loading"></progress><button class="btn main" id="again" hidden>Try again</button><a class="btn" id="film" href="https://youtu.be/hvc776yx-Ys" target="_blank" rel="noopener" hidden>Watch the video instead</a></div>
+<div id="load"><p id="loadtext">Loading the car</p><progress id="loadbar" max="1" value="0" aria-label="Loading"></progress><button class="btn main" id="again" hidden>Try again</button><a class="btn" id="film" href="{{video}}" target="_blank" rel="noopener" hidden>Watch the video instead</a></div>
 
+<script type="application/json" id="car">{{car}}</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 const $ = id => document.getElementById(id);
+const C = JSON.parse($("car").textContent);                      // what is this car's own: PAGE in scripts/<car>/webpage.py
 const fail = (t, again) => { $("loadbar").hidden = true; $("loadtext").textContent = t; $("load").hidden = $("film").hidden = false; $("again").hidden = !again; $("find").hidden = $("dock").hidden = true; };
 $("again").onclick = () => location.reload();
 const small = matchMedia("(max-width:760px)");
 const touch = matchMedia("(pointer:coarse)");
 const calm = matchMedia("(prefers-reduced-motion:reduce)");
-const GROUPS = {body:"Body", interior:"Interior", powertrain:"Engine and drivetrain", ancillaries:"Cooling, fuel, exhaust and brakes", axles:"Axles, springs and steering", wheels:"Wheels", chassis:"Frame and fuel tank"};
+const GROUPS = {body:"Body", interior:"Interior", powertrain:"Engine and drivetrain", ancillaries:"Cooling, fuel, exhaust and brakes", axles:"Axles, springs and steering", wheels:"Wheels", chassis:"Frame and fuel tank", ...C.groups};
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = u => { u = clamp(u); return u * u * (3 - 2 * u); };
 
@@ -211,7 +213,7 @@ async function start() {
     try { const r = await fetch(url); if (r.ok) return r; } catch (e) {}
     const r = await fetch(url, {cache:"reload"}); if (!r.ok) throw new Error(r.status); return r;
   };
-  const files = [get("car.json"), get("car.bin")]; files.forEach(f => f.catch(() => {}));
+  const files = [get(C.json), get(C.bin)]; files.forEach(f => f.catch(() => {}));
   let T, OrbitControls;
   try {
     [T, {OrbitControls}] = await Promise.all([import("three"), import("three/addons/controls/OrbitControls.js")]);
@@ -493,7 +495,7 @@ async function start() {
       const up = []; for (let c = p.up; c; c = c.up) up.unshift(c);
       $("path").replaceChildren(...(up.length ? up.flatMap((c, i) => [i ? el("span", "›") : "", el("button", c.l, () => pick(c, !solo))]) : [el("span", GROUPS[p.g] || "")]));
       $("name").textContent = p.l;
-      const rows = Object.entries(p.i_ || {}); if (p.c) rows.push(["Toyota code", p.c]);
+      const rows = Object.entries(p.i_ || {}); if (p.c) rows.push([C.code, p.c]);
       $("info").replaceChildren(...rows.flatMap(([k, t]) => [el("dt", k.charAt(0) + k.slice(1).toLowerCase()), el("dd", t.charAt(0).toUpperCase() + t.slice(1))]));
       $("info").hidden = !rows.length;
       $("note").hidden = !p.w; $("note").textContent = p.w || "";
@@ -501,7 +503,8 @@ async function start() {
       $("apart").hidden = !p.kids.length; $("apart").textContent = open ? "Put together" : "Take apart";
       $("solo").textContent = solo === p ? "Show in the car" : "Show alone";
       $("hide").hidden = !!solo;
-      $("shop").href = "https://www.ebay.com/sch/i.html?_nkw=" + encodeURIComponent("Toyota Land Cruiser FJ40 " + p.l.replace(/^(Toyota|Land Cruiser) /, "").replace(/, (left|right|front left|front right|rear left|rear right|No\. \d)$/, "").replace(/[(),]/g, " "));
+      const num = C.byNumber && p.c.split(/[ ,]/)[0];               // a full part number finds the very part, a name only something like it
+      $("shop").href = C.shop + encodeURIComponent(num ? `${C.brand} ${num}` : C.shopwords + " " + p.l.replace(/^(Toyota|Land Cruiser|Land Rover) /, "").replace(/, (left|right|front left|front right|rear left|rear right|No\. \d)$/, "").replace(/[(),]/g, " "));
       $("kids").replaceChildren(...p.kids.map(c => el("button", c.l, () => pick(c, !solo))));
       $("wrong").setAttribute("aria-expanded", "false"); $("tell").hidden = true; $("msg").value = notes[p.k] || "";
       $("told").innerHTML = told; $("copy").textContent = "Copy note";
@@ -601,7 +604,7 @@ async function start() {
   $("copy").onclick = async () => {
     const say = $("msg").value.trim(), up = []; for (let c = sel.up; c; c = c.up) up.unshift(c.l);
     if (!say) { $("told").textContent = "Write what should be different first."; $("msg").focus(); return; }
-    const text = `FJ40 3D model, ${[...up, sel.l].join(" > ")}${sel.c ? ` (Toyota code ${sel.c})` : ""}\n${say}\nhttps://unbolted.relaxgames.studio/fj40/#${sel.k}`;
+    const text = `${C.short} 3D model, ${[...up, sel.l].join(" > ")}${sel.c ? ` (${C.code} ${sel.c})` : ""}\n${say}\nhttps://unbolted.relaxgames.studio/${C.name}/#${sel.k}`;
     try { await navigator.clipboard.writeText(text); $("copy").textContent = "Copied"; $("told").innerHTML = told; }
     catch (e) { $("msg").value = text; notes[sel.k] = say; $("msg").focus(); $("msg").select(); $("told").textContent = "Copying is blocked here. The note is selected above, copy it by hand."; }
   };
@@ -619,10 +622,13 @@ async function start() {
       const hit = (set, a, b) => set.has(x) ? a : [...set].some(y => y.startsWith(x)) ? b : 0, s = hit(p.A, 1, 1.5) || hit(p.B, 4, 4.5) || hit(p.C, 40, 41);
       if (!s) return 0; n += s;
     }
-    return n + p.l.length * 0.01 + (p.up ? 0.7 : 0) + (split(p.l)[0].startsWith(w[0]) ? 0 : 0.6);
+    return n - (split(p.l.split(" (")[0]).join(" ") === w.join(" ") ? 1 : 0) + p.l.length * 0.01 + (p.up ? 0.7 : 0) + (split(p.l)[0].startsWith(w[0]) ? 0 : 0.6);
   }
   function match(w) {
-    const code = w.length <= 3 && w[0].match(/^(\d{5})/), r = code ? P.filter(p => p.c.includes(code[1])).map(p => [1, p]) : P.map(p => [score(p, w), p]).filter(x => x[0]);
+    // Toyota: the first five digits say what a part is. Land Rover: the whole number, with or without a dealer's letter at its end
+    const num = w.join("").replace(/[^a-z0-9]/g, ""), five = !C.byNumber && w[0].match(/^(\d{5})/)?.[1], whole = C.byNumber && num.length > 4 && /\d{3}/.test(num);
+    const by = w.length > 3 ? [] : five ? P.filter(p => p.c.includes(five)) : whole ? P.filter(p => p.c.toLowerCase().split(/[^a-z0-9]+/).some(x => x.length > 4 && (x.startsWith(num) || num.startsWith(x)))) : [];
+    const r = five || by.length ? by.map(p => [1, p]) : P.map(p => [score(p, w), p]).filter(x => x[0]);
     r.sort((x, y) => x[0] - y[0]); return (r.length && r[0][0] < 40 ? r.filter(x => x[0] < 40) : r).map(x => x[1]);
   }
   function owners(w) {                                             // "e-brake" -> "parking brake"
@@ -638,9 +644,10 @@ async function start() {
     const w = split(q), tries = [w, split(q.replace(/-/g, ""))]; if (!w.length) return {hit:[]};
     const find = l => { const own = owners(l), a = match(own), b = own.join() === l.join() ? [] : match(l); return [...new Set([...a, ...b])]; };
     for (const l of tries) { const hit = l.length ? find(l) : []; if (hit.length) return {hit}; }
-    const near = w.map(x => { if (x.length < 4 || [...vocab].some(y => y.startsWith(x))) return x; let best = x, d = x.length > 7 ? 2.5 : 1.5; for (const y of vocab) { const k = Math.abs(y.length - x.length) > 2 ? 9 : slip(x, y) + (y[0] === x[0] ? 0 : 0.4); if (k < d) { d = k; best = y; } } return best; });
+    const near = w.map(x => { if (x.length < 4 || [...vocab].some(y => y.startsWith(x))) return x; let best = x, d = x.length > 7 ? 2.5 : x.length > 4 ? 1.5 : 1.2; for (const y of vocab) { const k = Math.abs(y.length - x.length) > 2 ? 9 : slip(x, y) + (y[0] === x[0] ? 0 : 0.4); if (k < d) { d = k; best = y; } } return best; });
     if (near.join() !== w.join()) { const hit = find(near); if (hit.length) return {hit, note:`Showing parts for “${near.join(" ")}”`}; }
-    const some = near.map(x => find([x])).filter(h => h.length).sort((x, y) => x.length - y.length)[0];
+    const named = (p, x) => [[x], owners([x])].some(l => { const n = score(p, l); return n && n < 4; });      // a word found in a name says more than one found in the facts
+    const some = near.map(x => [find([x]), x]).filter(([h]) => h.length).sort(([g, x], [h, y]) => named(h[0], y) - named(g[0], x) || g.length - h.length).map(x => x[0])[0];
     return {hit:near.length > 1 && some || [], note:"No part with exactly that name. Closest:"};
   }
   const arrow = '<svg width="10" height="14" viewBox="0 0 10 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l6 5-6 5"/></svg>';
@@ -773,13 +780,12 @@ async function start() {
     was = t;
   }
   new ResizeObserver(resize).observe($("card"));
-  $("sub").textContent = `1977, US market, 2F engine, ${N} parts`;
   $("hint").textContent = touch.matches ? "Drag to rotate, pinch to zoom, tap a part" : "Drag to rotate, scroll to zoom, click a part";
   $("load").hidden = true; $("find").hidden = $("dock").hidden = false; resize(); centre(true); pose(); last = view(carDir()); words(); frame(null, carDir(), true); light(); at0.copy(fly.p1);
   const go2 = () => { const k = decodeURIComponent(location.hash.slice(1)); if (byKey[k] && byKey[k] !== sel) pick(byKey[k], true); };
   addEventListener("hashchange", go2); go2();
   requestAnimationFrame(tick);
-  window.fj40 = {bench:(n = 60) => { const g = gl.getContext(), one = new Uint8Array(4), d = cam.position.distanceTo(ctl.target), run = k => { const t = performance.now(); for (let i = 0; i < k; i++) { cam.position.applyAxisAngle(UP, 0.02); cam.lookAt(ctl.target); draw(d); } g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, one); return (performance.now() - t) / k; }; run(20); const all = Array.from({length:n / 10}, () => run(10)).sort((a, b) => a - b); return {best:+all[0].toFixed(2), middle:+all[all.length >> 1].toFixed(2), draws:gl.info.render.calls, tris:gl.info.render.triangles}; }, alone:k => { enter(byKey[k]); pick(null); }, look:(k, turn, up, far = 1) => { turn *= Math.PI / 180; up *= Math.PI / 180; frame(tree(byKey[k]), new T.Vector3(Math.cos(turn) * Math.cos(up), Math.sin(up), -Math.sin(turn) * Math.cos(up)), true, far); }, at:x => { v = vTo = x; words(); dirty = posed = true; }, pick:k => pick(byKey[k], true), go, search:q => search(q).hit.slice(0, 5).map(p => p.l), seen:k => seen(byKey[k], facing(byKey[k])), state:() => ({shots, v, vTo, sel:sel && sel.k, solo:solo && solo.k, veil, around:around && around.k, d:cam.position.distanceTo(ctl.target), draws:gl.info.render.calls, tris:gl.info.render.triangles})};
+  window[C.name] = {bench:(n = 60) => { const g = gl.getContext(), one = new Uint8Array(4), d = cam.position.distanceTo(ctl.target), run = k => { const t = performance.now(); for (let i = 0; i < k; i++) { cam.position.applyAxisAngle(UP, 0.02); cam.lookAt(ctl.target); draw(d); } g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, one); return (performance.now() - t) / k; }; run(20); const all = Array.from({length:n / 10}, () => run(10)).sort((a, b) => a - b); return {best:+all[0].toFixed(2), middle:+all[all.length >> 1].toFixed(2), draws:gl.info.render.calls, tris:gl.info.render.triangles}; }, alone:k => { enter(byKey[k]); pick(null); }, look:(k, turn, up, far = 1) => { turn *= Math.PI / 180; up *= Math.PI / 180; frame(tree(byKey[k]), new T.Vector3(Math.cos(turn) * Math.cos(up), Math.sin(up), -Math.sin(turn) * Math.cos(up)), true, far); }, at:x => { v = vTo = x; words(); dirty = posed = true; }, pick:k => pick(byKey[k], true), go, search:q => search(q).hit.slice(0, 5).map(p => p.l), seen:k => seen(byKey[k], facing(byKey[k])), state:() => ({shots, v, vTo, sel:sel && sel.k, solo:solo && solo.k, veil, around:around && around.k, d:cam.position.distanceTo(ctl.target), draws:gl.info.render.calls, tris:gl.info.render.triangles})};
 }
 start();
 </script>
