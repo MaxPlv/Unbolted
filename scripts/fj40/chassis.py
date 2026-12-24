@@ -503,9 +503,9 @@ def _frame():
 
     # rear cross-member: full-width box, drilled in pairs all along
     (xr, X), (zr0, zr1) = X_CMR, Z_CMR
-    holes = [lib.circle2d(y, z, 0.0062, 12) for y in (-0.045, 0.045) for z in (0.594, 0.642)]
-    holes += [lib.circle2d(sy * BUMPERETTE_BOLT_Y, z, 0.0062, 12) for sy in (-1, 1) for z in BUMPERETTE_BOLT_Z]
-    holes += [lib.circle2d(sy * y, z, 0.0050, 12) for sy in (-1, 1) for y in (0.130, 0.205) for z in (0.602, 0.636)]
+    holes = [lib.circle2d(y, z, 0.0062, 12) for y in (-0.045, 0.045) for z in HOOK_BOLT_Z]
+    holes += [lib.circle2d(sy * (BUMPERETTE_Y + d), z, 0.0050, 12) for sy in (-1, 1) for d in (-BUMPERETTE_BOLT, BUMPERETTE_BOLT) for z in BUMPERETTE_BOLT_Z]
+    holes += [lib.circle2d(sy * y, z, 0.0050, 12) for sy in (-1, 1) for y in (0.082, 0.124) for z in (0.5745, 0.6215)]
     holes += [lib.circle2d(0.0, 0.655, 0.009, 16)]
     cr = lib.prism("crossmember_rear", lib.rect2d(-Y_CMR, Y_CMR, zr0, zr1, r=0.010), "YZ", xr, X, mat=BLK, bevel=0.005, holes=holes)
     lib.boolean_cut(cr, [lib.cyl("c", (BODY_MOUNTS[4][0], sy * BODY_MOUNTS[4][1], zr1 - 0.03), (BODY_MOUNTS[4][0], sy * BODY_MOUNTS[4][1], zr1 + 0.01),
@@ -514,12 +514,13 @@ def _frame():
     lib.boolean_cut(cr, [lib.prism("c", [(xr - 0.02, sy * (Y_CMR - (X - 0.0010 - xr) - 0.02)), (xr - 0.02, sy * (Y_CMR + 0.02)), (X - 0.0010 + 0.02, sy * (Y_CMR + 0.02))], "XY", zr0 - 0.02, zr1 + 0.02, bevel=0.0)
                          for sy in (-1, 1)])
     ch.add(cr)
-    obs = [lib.prism("p", lib.rect2d(-0.066, 0.066, 0.578, 0.658, r=0.010), "YZ", X, X + 0.008, mat=BLK, bevel=0.0015,
-                     holes=[lib.circle2d(y, z, 0.0062, 12) for y in (-0.045, 0.045) for z in (0.594, 0.642)]),
-           lib.tube("h", [(X + 0.006, 0, 0.626), (X + 0.036, 0, 0.626), (X + 0.086, 0, 0.612), (X + 0.088, 0, 0.572),
-                          (X + 0.052, 0, 0.562), (X + 0.034, 0, 0.574)], 0.0125, seg=18, fillet=0.024, mat=BLK)]
+    h0, h1 = HOOK_BOLT_Z
+    obs = [lib.prism("p", lib.rect2d(-0.066, 0.066, h0 - 0.016, h1 + 0.016, r=0.010), "YZ", X, X + 0.008, mat=BLK, bevel=0.0015,
+                     holes=[lib.circle2d(y, z, 0.0062, 12) for y in (-0.045, 0.045) for z in HOOK_BOLT_Z]),
+           lib.tube("h", [(X + 0.006, 0, h0 + 0.032), (X + 0.036, 0, h0 + 0.032), (X + 0.086, 0, h0 + 0.018), (X + 0.088, 0, h0 - 0.022),
+                          (X + 0.052, 0, h0 - 0.032), (X + 0.034, 0, h0 - 0.020)], 0.0125, seg=18, fillet=0.024, mat=BLK)]
     lib.join("tow_hook_rear", obs, asm=ch)
-    _hex_bolts("tow_hook_rear_bolts", [(X + 0.008, y, z) for y in (-0.045, 0.045) for z in (0.594, 0.642)], (1, 0, 0),
+    _hex_bolts("tow_hook_rear_bolts", [(X + 0.008, y, z) for y in (-0.045, 0.045) for z in HOOK_BOLT_Z], (1, 0, 0),
                r=0.0095, h=0.007, asm=ch)
     _rivets("frame_rivets", rivets, ch)
 
@@ -777,8 +778,14 @@ def _engine_side_covers(ch):
 # --------------------------------------------------------------------------
 # bumpers
 # --------------------------------------------------------------------------
-BUMPERETTE_BOLT_Y = 0.279
-BUMPERETTE_BOLT_Z = (0.598, 0.640)
+# rear bumperettes 52152 / 52153, fig. 52-53: a hat-shaped strip with a tab on the cross-member at BOTH ends, two M8 x 25 bolts (91611-40825) in
+# each. hj 60 on IH8MUD, 24 Dec 2026: "the rear bumper 4 holes". Sizes: photos 570388, 570390 and 570400 of the 1978 car solved together
+# (scale from the 1660 mm body, spread between photo sets 3 mm in width and height, 6 mm in depth); the side view 570383 agrees.
+BUMPERETTE_Y = 0.3278                 # its middle
+BUMPERETTE_BOLT = 0.1344              # bolts either side of the middle
+BUMPERETTE_BOLT_Z = (0.568, 0.6315)
+BUMPERETTE_D = 0.178                  # how far its face stands behind the cross-member
+HOOK_BOLT_Z = (0.5735, 0.6215)        # tow hook, from the same photos
 
 
 def _bumper_front():
@@ -815,49 +822,48 @@ def _bumper_front():
 
 def _bumper_rear():
     b = Asm("bumper_rear", "Rear bumperettes", "chassis", out=(1, 0, 0), info={
-        "Type": "Two pressed steel hoops",
-        "Fixing": "Bolted to the rear cross-member",
+        "Type": "Two hat-shaped strips of pressed steel, a tab at each end",
+        "Fixing": "Four bolts each, M8 x 25, to the rear cross-member",
     })
-    X, t = S.X_CHASSIS_REAR, 0.0042
+    X, t, D = S.X_CHASSIS_REAR + 0.0002, 0.0042, BUMPERETTE_D
+    # half of the strip in plan, middle of the sheet: tab, wall leaning out a little, corner, face
+    W = Vector((X + 0.110, 0.1075, 0))
+    half = lib.fillet3d([(X + t / 2, 0.1530, 0), (X + t / 2, 0.0985, 0), W], 0.022, 9)[:-1]
+    half += lib.fillet3d([W, (X + D - t / 2, 0.1125, 0), (X + D - t / 2, 0.0, 0)], 0.034, 12)
+    half = [Vector(p) for p in half]
+    plan = half + [Vector((p.x, -p.y, 0)) for p in reversed(half[:-1])]
+    dense = []
+    for a, c in zip(plan[:-1], plan[1:]):
+        m = max(1, int((c - a).length / 0.008))
+        dense += [a.lerp(c, k / m) for k in range(m)]
+    dense.append(plan[-1])
+    runs = [0.0]
+    for a, c in zip(dense[:-1], dense[1:]):
+        runs.append(runs[-1] + (c - a).length)
     for sy, sn in ((-1, "L"), (1, "R")):
-        # one strip bent round in plan: flange on the cross-member, out, across, and back again
-        plan = lib.fillet3d([(X + t / 2, 0.262, 0), (X + t / 2, 0.306, 0), (X + 0.103, 0.318, 0), (X + 0.103, 0.470, 0),
-                             (X + 0.016, 0.474, 0)], 0.022, 8)
-        plan = [Vector(p) for p in plan]
-        L = [0.0]
-        for a, c in zip(plan[:-1], plan[1:]):
-            L.append(L[-1] + (c - a).length)
-        dense = []
-        for a, c in zip(plan[:-1], plan[1:]):
-            m = max(1, int((c - a).length / 0.012))
-            dense += [a.lerp(c, k / m) for k in range(m)]
-        dense.append(plan[-1])
-        secs, run = [], 0.0
-        tot = L[-1]
+        secs = []
         for i, p in enumerate(dense):
-            if i:
-                run += (p - dense[i - 1]).length
             d = (dense[min(i + 1, len(dense) - 1)] - dense[max(i - 1, 0)]).normalized()
             n = Vector((-d.y, d.x, 0)) * t / 2
-            k = min(max((run - 0.045) / 0.075, 0.0), 1.0)
-            k = k * k * (3 - 2 * k)
-            zt_, zb_ = 0.656, 0.582 - 0.040 * k
-            e = min(run, tot - run)                              # rounded free corners
-            c_ = 0.012 * (1 - math.sqrt(max(0.0, 1 - (1 - min(e / 0.012, 1.0)) ** 2)))
-            secs.append([(p.x + n.x, sy * (p.y + n.y), zt_ - c_), (p.x - n.x, sy * (p.y - n.y), zt_ - c_),
-                         (p.x - n.x, sy * (p.y - n.y), zb_ + c_), (p.x + n.x, sy * (p.y + n.y), zb_ + c_)])
+            e = min(runs[i], runs[-1] - runs[i])                 # distance along the strip from the nearer end
+            k = min(max((e - 0.055) / 0.145, 0.0), 1.0)
+            zt_, zb_ = 0.652, 0.5475 - 0.0475 * k * k * (3 - 2 * k)      # top edge straight; the tabs are as deep as the cross-member
+            c_ = 0.004 * (1 - math.sqrt(max(0.0, 1 - (1 - min(e / 0.004, 1.0)) ** 2)))      # rounded free corners
+            y = lambda v: sy * (BUMPERETTE_Y + v)
+            secs.append([(p.x + n.x, y(p.y + n.y), zt_ - c_), (p.x - n.x, y(p.y - n.y), zt_ - c_),
+                         (p.x - n.x, y(p.y - n.y), zb_ + c_), (p.x + n.x, y(p.y + n.y), zb_ + c_)])
         bar = lib.loft(f"bumperette_{sn}", secs, mat="ch_bumper", smooth=35)
-        cut = [lib.cyl("cut", (X - 0.01, sy * BUMPERETTE_BOLT_Y, z), (X + 0.02, sy * BUMPERETTE_BOLT_Y, z), 0.0062, seg=14)
-               for z in BUMPERETTE_BOLT_Z]
-        cut.append(lib.cyl("cut", (X + 0.09, sy * 0.394, 0.596), (X + 0.12, sy * 0.394, 0.596), 0.007, seg=18))
+        bolts = [(sy * (BUMPERETTE_Y + d), z) for d in (-BUMPERETTE_BOLT, BUMPERETTE_BOLT) for z in BUMPERETTE_BOLT_Z]
+        cut = [lib.cyl("cut", (X - 0.01, y, z), (X + 0.02, y, z), 0.0050, seg=16) for y, z in bolts]
+        cut.append(lib.cyl("cut", (X + D - 0.02, sy * BUMPERETTE_Y, 0.573), (X + D + 0.02, sy * BUMPERETTE_Y, 0.573), 0.0100, seg=24))
         lib.boolean_cut(bar, cut)
         b.add(bar)
-        for i, z in enumerate(BUMPERETTE_BOLT_Z):
-            c = Vector((X + t, sy * BUMPERETTE_BOLT_Y, z))
+        for i, (y, z) in enumerate(bolts):
+            c = Vector((X + t, y, z))
             lib.join(f"bumperette_bolt_{sn}{i + 1}", [
-                lib.cyl("w", c, c + Vector((0.0015, 0, 0)), 0.013, seg=20, mat="zinc"),
-                lib.cyl("h", c + Vector((0.0015, 0, 0)), c + Vector((0.0085, 0, 0)), 0.0100, seg=6, mat="zinc", smooth=None),
-                lib.cyl("s", c - Vector((0.050, 0, 0)), c + Vector((0.002, 0, 0)), 0.0055, seg=12, mat="zinc")], asm=b)
+                lib.cyl("w", c + Vector((0.0002, 0, 0)), c + Vector((0.0018, 0, 0)), 0.0115, seg=24, mat="zinc"),
+                lib.cyl("h", c + Vector((0.0018, 0, 0)), c + Vector((0.0073, 0, 0)), 0.0075, seg=6, mat="zinc", smooth=None),
+                lib.cyl("s", c - Vector((0.0232, 0, 0)), c + Vector((0.0018, 0, 0)), 0.0040, seg=14, mat="zinc")], asm=b)
     return b
 
 

@@ -653,27 +653,6 @@ def build_bonnet():
             lv.append(lib.loft("l", secs, mat=BODY, smooth=45))
             lib.loft(f"bonnet_louvre_gap_{sn}_{k}", gap, mat="body_mesh", asm=a)
         lib.join(f"bonnet_louvres_{sn}", lv, asm=a)
-    # rests that hold the folded windscreen: a painted bracket with a rubber block and a bright clamp with a T handle (photos)
-    for k, y in enumerate((-0.250, 0.250)):
-        f = lambda x, d: (x, hood_z(x, y) + d)
-        lib.prism(f"screen_rest_bracket_{k}", [f(0.298, 0.0004), f(0.318, 0.0004), f(0.330, 0.020), f(0.350, 0.026), f(0.350, 0.0295),
-                                               f(0.327, 0.0240), f(0.314, 0.0040), f(0.298, 0.0040)], "XZ", y - 0.024, y + 0.024, mat=BODY, asm=a,
-                  bevel=0.0012)
-        zt = hood_z(0.340, y)
-        lib.box(f"screen_rest_pad_{k}", 0.326, 0.354, y - 0.030, y + 0.030, zt + 0.0290, zt + 0.0430, mat="rubber", asm=a, bevel=0.003)
-        x0 = 0.212
-        bp = lib.prism("b", lib.fillet2d([(x0 - 0.026, y, 0.006), (x0, y - 0.019, 0.010), (x0 + 0.020, y - 0.010, 0.004), (x0 + 0.020, y + 0.010, 0.004),
-                                          (x0, y + 0.019, 0.010)], n=3), "XY", 0.0004, 0.0044, mat="steel_brushed", bevel=0.001)
-        a.add(warp(bp, lambda x, yy, z: (x, yy, z + hood_z(x, yy))))
-        p0, p1 = Vector((x0 + 0.014, y, hood_z(x0 + 0.014, y) + 0.008)), Vector((0.322, y, zt + 0.052))
-        lib.join(f"screen_rest_clamp_{k}", [
-            lib.tube("c", [p0, p1], 0.0058, seg=12, mat="steel_brushed"),
-            lib.cyl("c", p0.lerp(p1, 0.30), p0.lerp(p1, 0.78), 0.0088, seg=16, edge=0.001, mat="steel_brushed"),
-            lib.tube("c", [p1 + Vector((-0.012, -0.030, -0.004)), p1 + Vector((0.002, -0.014, 0)), p1 + Vector((0.002, 0.014, 0)),
-                           p1 + Vector((-0.012, 0.030, -0.004))], 0.0060, fillet=0.012, seg=12, mat="steel_brushed")], asm=a)
-        lib.join(f"screen_rest_screws_{k}", [lib.cyl("s", (x0 + 0.002, y + d, hood_z(x0 + 0.002, y + d) + 0.004),
-                                                     (x0 + 0.002, y + d, hood_z(x0 + 0.002, y + d) + 0.0062), 0.0042, seg=12, mat="zinc")
-                                             for d in (-0.011, 0.011)], asm=a)
     xs_, zs = X0 + 0.016, S.Z_BONNET_FRONT + 0.034
     lib.tube("bonnet_striker", [(xs_, -0.018, zs), (xs_, -0.018, zs - 0.030), (xs_, 0.018, zs - 0.030),
                                 (xs_, 0.018, zs)], 0.0035, fillet=0.008, seg=8, mat="zinc", asm=a)
@@ -712,12 +691,98 @@ def build_bonnet():
                                                        (x - 0.014, zb + 0.030, 0.008)], n=3), "XZ", yo(0.0035), yo(0.0105), mat="zinc", asm=lt, bevel=0.001)
         lib.cyl(f"latch_pin_{sn}", (x - 0.018, yo(0.0145), zb + 0.020), (x + 0.018, yo(0.0145), zb + 0.020), 0.0048, seg=12, mat="zinc", asm=lt)
 
+    build_screen_rests(a)
+
     p = Asm("body_bonnet_prop", "Bonnet prop rod", G, parent=a, out=(0, 0, -1))
     yp = 0.415
     pts = [(x, yp, hood_z(x, yp) - 0.034) for x in (-0.24, -0.06, 0.12, 0.30)]
     lib.tube("prop_rod", pts, 0.004, seg=8, mat="zinc", asm=p)
     for nm, (x, y, z) in (("prop_pivot", pts[0]), ("prop_clip", pts[-1])):
         lib.box(nm, x - 0.010, x + 0.010, y - 0.008, y + 0.008, z - 0.006, z + 0.030, mat=BODY, asm=p, bevel=0.001)
+
+
+def build_screen_rests(bonnet):
+    """What holds the windscreen folded onto the bonnet (cars from 1975 on). A stamped strip on two feet with two windows in it, low in front,
+    a rubber block on its high rear end; ahead of it a clamp: pressed base on two bolts, rod in a barrel, two-horned claw.
+    Shape: hj 60's photo of the pair (IH8MUD, 24 Dec 2026), a 1975 car close up (thread 227350, post 11) and photo 570376 of the 1978 car.
+    Place and sizes: side view 570382 against the louvres, front view 570375 against the hinges, about 3 mm either way."""
+    r = Asm("body_bonnet_rests", "Windscreen rests", G, parent=bonnet, out=(0, 0, 1), info={
+        "Function": "Hold the windscreen when it is folded down onto the bonnet",
+        "Type": "Stamped bracket with a rubber block, and a clamp with a claw",
+        "Fixing": "Bracket on two bolts, clamp on two",
+    })
+    t, hw = 0.0030, 0.0235
+    for k, yc in enumerate((-0.250, 0.250)):
+        lay = lambda ob: warp(ob, lambda x, y, z: (x, y, z + hood_z(x, y)))         # built on a flat plane, laid on the crowned bonnet
+        h = t / 2 + 0.0004
+        line = lib.fillet3d([(0.3460, 0, h), (0.3680, 0, h), (0.3620, 0, 0.0345)], 0.0045, 5)[:-1]        # rear foot and leg
+        line += lib.fillet3d([(0.3650, 0, 0.0180), (0.3620, 0, 0.0345), (0.3405, 0, 0.0345), (0.3300, 0, 0.0265), (0.3080, 0, 0.0232)], 0.0040, 5)[1:-1]
+        line += lib.fillet3d([(0.3190, 0, 0.0249), (0.3080, 0, 0.0232), (0.2835, 0, 0.0195), (0.2835, 0, h), (0.3070, 0, h)], 0.0078, 7)[1:]      # shelf, curl, front foot
+        line = [Vector(p) for p in line]
+        secs = []
+        for i, p in enumerate(line):
+            d = (line[min(i + 1, len(line) - 1)] - line[max(i - 1, 0)]).normalized()
+            n = Vector((-d.z, 0, d.x)) * t / 2
+            e = min((p - line[0]).length, (p - line[-1]).length)
+            w = hw - 0.004 * (1 - min(e / 0.004, 1.0)) if i in (0, len(line) - 1) else hw
+            secs.append([(p.x + n.x, yc - w, p.z + n.z), (p.x + n.x, yc + w, p.z + n.z), (p.x - n.x, yc + w, p.z - n.z), (p.x - n.x, yc - w, p.z - n.z)])
+        br = lib.loft(f"screen_rest_bracket_{k}", secs, mat=BODY, smooth=40)
+        win = lambda xa, xb, wa, wb, z0, z1: lib.prism("c", lib.fillet2d([(xa, yc - wa, 0.005), (xb, yc - wb, 0.005), (xb, yc + wb, 0.005), (xa, yc + wa, 0.005)], n=5),
+                                                      "XY", z0, z1, bevel=0.0)
+        lib.boolean_cut(br, [win(0.2700, 0.3100, 0.0105, 0.0105, 0.0075, 0.0400), win(0.3190, 0.3385, 0.0090, 0.0130, 0.0100, 0.0500)]
+                        + [lib.cyl("c", (x, yc, -0.01), (x, yc, 0.0060), 0.0034, seg=16) for x in (0.2965, 0.3530)])
+        r.add(lay(br))
+        r.add(lay(lib.box(f"screen_rest_pad_{k}", 0.3365, 0.3728, yc - 0.0280, yc + 0.0280, 0.0335, 0.0525, mat="rubber", bevel=0.004)))
+        for m, x in enumerate((0.2965, 0.3530)):
+            z = hood_z(x, yc) + 0.0004 + t
+            lib.join(f"screen_rest_bolt_{k}{m}", [lib.cyl("w", (x, yc, z + 0.0002), (x, yc, z + 0.0016), 0.0075, seg=22, mat="zinc"),
+                                                 lib.cyl("h", (x, yc, z + 0.0016), (x, yc, z + 0.0056), 0.0056, seg=6, mat="zinc", smooth=None),
+                                                 lib.cyl("s", (x, yc, z - 0.0130), (x, yc, z + 0.0016), 0.0029, seg=12, mat="zinc")], asm=r)
+        # clamp base: a thin plate pressed up into a hood over the eye of the rod
+        tb, half, secs = 0.0022, 0.0285, []
+        N = 32
+        for i in range(N + 1):
+            u = -half * math.cos(math.pi * i / N)
+            a_ = abs(u)
+            xf = 0.1980 + 0.0130 * smooth((a_ - 0.0060) / 0.0195)
+            xr = 0.2320 - 0.0050 * smooth((a_ - 0.0090) / 0.0110)
+            end = clamp((half - a_) / 0.0080)
+            c = 0.0080 * (1 - math.sqrt(max(0.0, 1 - (1 - end) ** 2)))
+            xf, xr = xf + c * 0.98, xr - c * 0.98
+            ridge = (1 - smooth(a_ / 0.0165))
+            f = lambda x: 0.0110 * ridge * smooth((x - 0.2010) / 0.0270)
+            xs = [lerp(xf, xr, j / 12) for j in range(13)]
+            secs.append([(x, yc + u, f(x) + 0.0004 + tb) for x in xs] + [(x, yc + u, f(x) + 0.0004) for x in reversed(xs)])
+        base = lib.loft(f"screen_clamp_base_{k}", secs, mat="steel_brushed", smooth=40)
+        r.add(lay(base))
+        xb = 0.2175
+        for m, d in enumerate((-0.0205, 0.0205)):
+            z = hood_z(xb, yc + d) + 0.0004 + tb
+            lib.join(f"screen_clamp_bolt_{k}{m}", [lib.cyl("h", (xb, yc + d, z + 0.0002), (xb, yc + d, z + 0.0042), 0.0058, seg=6, mat="zinc", smooth=None),
+                                                  lib.cyl("s", (xb, yc + d, z - 0.0130), (xb, yc + d, z + 0.0010), 0.0029, seg=12, mat="zinc")], asm=r)
+        # rod, barrel and claw, resting above the bracket
+        p0 = Vector((0.2270, yc, hood_z(0.2270, yc) + 0.0070))
+        p1 = Vector((0.3130, yc, hood_z(0.3130, yc) + 0.0425))
+        e_ = (p1 - p0).normalized()
+        n_ = Vector((-e_.z, 0, e_.x))
+        L = (p1 - p0).length
+        q = lambda s_, dy=0.0, dn=0.0: p0 + e_ * s_ + Vector((0, dy, 0)) + n_ * dn
+        claw = []
+        for i in range(25):
+            s_ = -1 + i / 12
+            m = abs(s_)
+            c = q(L + 0.0030 - 0.0100 * m * m, 0.0312 * s_, -0.0015 * m * m)
+            ra, rn = lerp(0.0078, 0.0040, m ** 0.7), lerp(0.0056, 0.0034, m ** 0.7)
+            tx = Vector((0, 1, 0)) - e_ * (0.0200 / 0.0312 * m * (1 if s_ > 0 else -1))       # the horn runs square to its own arc
+            tx.normalize()
+            ax = (e_ - tx * e_.dot(tx)).normalized()
+            claw.append([c + ax * ra * math.cos(2 * math.pi * j / 18) + n_ * rn * math.sin(2 * math.pi * j / 18) for j in range(18)])
+        lib.join(f"screen_clamp_{k}", [
+            lib.cyl("c", q(0.0), q(0.0260), 0.0030, seg=14, mat="steel_brushed"),
+            lib.lathe("c", [(0.0, 0.0), (0.0040, 0.0), (0.0055, 0.0015), (0.0055, L - 0.0230), (0.0062, L - 0.0215), (0.0062, L - 0.0180), (0.0, L - 0.0180)],
+                      origin=q(0.0210), axis=e_, seg=24, mat="steel_brushed", smooth=40),
+            lib.cyl("c", q(L - 0.0060, 0.0, 0.0040), q(L - 0.0060, 0.0, 0.0072), 0.0020, seg=12, mat="steel_brushed"),
+            lib.loft("c", claw, mat="steel_brushed", smooth=60)], asm=r)
 
 
 def set_paint(ob, mat=BODY):
@@ -1474,9 +1539,9 @@ def build_tub():
         xt = S.X_CHASSIS_REAR + 0.0005
         # 81550 (fig. 81-55): amber outside, red in the middle, clear inside under one grid; the black plate behind ends in a
         # blunt point with a hole (photos 20, 21 and 27); widths measured on photo 21
-        yo, yi, zc, h = 0.740, 0.492, 0.595, 0.039
-        plate = lib.fillet2d([(yi - 0.018, zc - h - 0.008, 0.004), (yo + 0.016, zc - h - 0.018, 0.010), (yo + 0.058, zc - 0.014, 0.006), (yo + 0.058, zc + 0.012, 0.006),
-                              (yo + 0.022, zc + h + 0.007, 0.008), (yi - 0.018, zc + h + 0.007, 0.004)], n=5)
+        yo, yi, zc, h = 0.740, 0.492, 0.610, 0.039               # height: level with the bumperette's tab on photos 570388 and 570400
+        plate = lib.fillet2d([(yi - 0.009, zc - h - 0.022, 0.004), (yo + 0.016, zc - h - 0.031, 0.010), (yo + 0.058, zc - 0.014, 0.006), (yo + 0.058, zc + 0.012, 0.006),
+                              (yo + 0.022, zc + h + 0.007, 0.008), (yi - 0.009, zc + h + 0.007, 0.004)], n=5)
         lib.prism(f"tail_bracket_{sn}", [(sy * u, v) for u, v in plate], "YZ", xt, xt + 0.004, holes=[lib.circle2d(sy * (yo + LAMP_HOLE), zc, 0.0042, 18)], mat="plastic_black",
                   asm=lc, bevel=0.001)
         ends = lambda d0, d1, r0, r1, g=0.0: [(sy * u, v) for u, v in lib.fillet2d([(d0 + g, zc - h + g, r0), (d1 - g, zc - h + g, r1), (d1 - g, zc + h - g, r1), (d0 + g, zc + h - g, r0)], n=6)]
@@ -1498,7 +1563,7 @@ def build_tub():
         yr = C.yo(2.920)
         # stations along the guard: plan position of its front face, lip depth, bottom, top
         st = [(xe - t, yo + 0.0565, t, zc - 0.013, zc + 0.013), (xe - t, yo + 0.052, t, zc - 0.018, zc + 0.018), (xe - t, yo + 0.036, t, zc - 0.025, zc + 0.025),
-              (xe - 0.0060, 0.7715, 0.0030, zc - 0.028, zc + 0.024), (2.972, 0.7560, 0.0072, 0.5600, 0.6160), (2.940, 0.7350, 0.0145, 0.5515, 0.6105),
+              (xe - 0.0060, 0.7715, 0.0030, zc - 0.028, zc + 0.024), (2.972, 0.7560, 0.0072, 0.5670, 0.6230), (2.940, 0.7350, 0.0145, 0.5545, 0.6135),
               (2.9145, 0.7185, 0.0205, 0.5480, 0.6088), (2.9068, 0.7110, 0.0240, 0.5475, 0.6085), (2.9050, 0.7020, 0.0268, 0.5475, 0.6085),
               (2.9050, 0.6200, 0.0268, 0.5475, 0.6085), (2.9050, yr + 0.0010, 0.0268, 0.5475, 0.6085)]
         secs = []

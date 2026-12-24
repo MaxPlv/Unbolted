@@ -70,6 +70,8 @@ NOTES = {     # what is not certain is said on the page
     "body_hardtop_spacer": "The shape follows a photo of the part. The size is approximate.",
     "chassis_engine_side_cover": "The outline follows the catalog figure. The exact size and the tabs on the frame are approximate.",
     "body_splash_guard": "Outline and five screws follow the catalog figure. The exact size is approximate.",
+    "bumper_rear": "The four bolts and the strip follow the catalog figure. The sizes are measured from photos of a 1978 truck, so they are approximate.",
+    "body_bonnet_rests": "Shape and position follow photos of 1975 and 1978 trucks and one posted by an owner. The catalog number is not confirmed, and the sizes are approximate.",
     "body_roof_bolts": "The count and sizes are from the catalog. The spacing is approximate.",
     "body_hardtop_bolts": "The count and size are from the catalog. The spacing is approximate.",
 }
@@ -80,7 +82,7 @@ def note(key):
 
 
 CODES = {
-    "body_bonnet": "53301", "body_splash_guard": "53752, 53752A",
+    "body_bonnet": "53301", "bumper_rear": "52152, 52153", "body_splash_guard": "53752, 53752A",
     "body_bib": "53160", "body_bezel": "53111", "body_grille": "53011", "body_tub": "55701", "body_reflectors": "81910", "body_cowl_vent": "55781", "body_windscreen": "56301", "body_windscreen_glass": "56111",
     "body_windscreen_hinges": "56306, 56307", "body_windscreen_base_seal": "56211, 56214", "body_windscreen_top_seal": "63161", "body_door_check": "69141", "body_roof": "63100", "body_roof_packing": "63162", "body_roof_bolts": "91666-40625, 91666-40630",
     "body_hardtop_packing": "61539", "body_hardtop_spacer": "65839", "chassis_engine_cover": "51441, 51405", "body_hardtop_bolts": "91665-40625", "body_dome_lamp": "81240", "body_rear_door": "67005",
@@ -161,6 +163,7 @@ SPREAD = {     # exploded views in the order in which the parts really come off
 }
 
 WORDS = {     # more words for one part, by key
+    "body_bonnet_rests": "windshield tie down hold down lock clamp latch hood bumper pad", "bumper_rear": "rear bumper bumperette",
     "body_tub": "rocker panel sill wheel well quarter panel floor firewall cowl body shell", "chassis": "cross member rail ladder", "chassis_skid_plate": "skid plate", "chassis_engine_cover": "skid plate splash pan", "chassis_engine_side_cover": "engine guard side guard splash pan skid plate", "body_lamp_cap": "splash guard mud guard lamp guard", "body_roof_rail": "drip rail door header upper support panel", "body_hardtop_spacer": "rubber pad locating pin centring pin", "trn_tc_side_cover": "winch",
     "eng_fan": "belt fan clutch", "ax_hub": "wheel bearing", "int_ip_combo": "gauges water temp oil pressure fuel amp meter", "int_ip_speedo": "gauge odometer", "body_lamps_F": "lens", "body_lamps_R": "lens", "body_side_window": "quarter glass sliding window",
     "int_seat_FL_headrest": "headrest", "int_seat_FR_headrest": "headrest", "anc_exh_tailpipe": "tail pipe", "body_wipers": "blade arm", "body_door_trim": "door panel card", "ax_steering_damper": "stabilizer", "trn_clutch_cover": "clutch", "eng_block": "short block",
