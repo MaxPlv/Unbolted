@@ -7,7 +7,7 @@ import json, os, re
 
 PAGE = dict(      # the page's own words (web/page/index.html, scripts/web_site.py)
     title="Land Rover Defender 90 in 3D, part by part", desc="Rotate a 1998 Land Rover Defender 90 300Tdi in 3D, take it apart in {steps} steps, and click any of {parts} parts to see what it is.",
-    aria="a Land Rover Defender 90", h1="Defender 90, part by part", sub="1998 Station Wagon, 300Tdi, left-hand drive", short="Defender 90", codes="part number", example="the 1998 car had six bolts here",
+    aria="a Land Rover Defender 90", h1="Defender 90, part by part", sub="1998 Station Wagon, 300Tdi, left-hand drive", full="Land Rover Defender 90", short="Defender 90", codes="part number", example="the 1998 car had six bolts here",
     told='<a href="https://www.defender2.net/forum/post1101412.html" target="_blank" rel="noopener">in the Defender2 thread</a> or <a href="https://youtu.be/XXZ2e0kqYig" target="_blank" rel="noopener">under the video</a>',
     video="https://youtu.be/XXZ2e0kqYig", maker="Jaguar Land Rover", cover="cover_defender.jpg", cover_alt="A dark green Defender 90 with its parts laid out on the floor around it",
     js=dict(code="Part number", shop="https://www.ebay.co.uk/sch/i.html?_nkw=", shopwords="Land Rover Defender 300Tdi", brand="Land Rover", byNumber=True, groups=dict(chassis="Chassis, bumper and fuel tank")),

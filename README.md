@@ -6,7 +6,7 @@
 |---|---|
 | `scripts/` | модели машин, анимация, рендер, звук, графика, Shorts, выгрузка для сайта |
 | `scripts/<car>/` | всё про одну машину: `defender`, `fj40` (`fj40_v1`, `fj40_v2` — версии вышедших роликов), `porsche911` |
-| `web/` | общая страница всех машин (`page/`), 3D-данные каждой машины (`fj40/`, `defender/`), библиотеки (`vendor/`), сайт для Cloudflare (`unbolted/`) |
+| `web/` | главная со списком машин и общая страница машины (`page/home.html`, `page/index.html`), 3D-данные каждой машины (`fj40/`, `defender/`), библиотеки (`vendor/`), сайт для Cloudflare (`unbolted/`) |
 
 Здесь только код и сайт. Рендеры, файлы Blender, звук, музыка, переводы, сверка с каталогами и чужие
 материалы хранятся отдельно, поэтому скрипты звука и субтитров без них целиком не запустятся.
@@ -24,5 +24,7 @@ CAR=defender /Applications/Blender.app/Contents/MacOS/Blender -b build/defender_
 .venv/bin/python scripts/web_float.py web/defender   # не висят ли детали в воздухе после какого-нибудь шага; до web_pack
 .venv/bin/python scripts/web_pack.py web/defender
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P scripts/web_shade.py -- web/defender
+# картинки для главной: целая машина и без кузова; после смены модели, на свежей сборке сайта
+python3 scripts/web_site.py && node scripts/web_cards.mjs fj40 && node scripts/web_cards.mjs defender
 scripts/web_deploy.sh        # собирает web/unbolted/public и выкладывает: сначала файлы, через минуту страницу
 ```

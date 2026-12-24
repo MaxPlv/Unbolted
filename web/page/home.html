@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unbolted: cars taken apart in 3D</title>
+<meta name="description" content="Pick a car, turn it around, take it apart step by step and see what every part is.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+body.home{overflow:auto;height:auto;min-height:100%;display:flex;flex-direction:column;padding:clamp(20px,4vw,48px) max(clamp(18px,4vw,56px),env(safe-area-inset-right)) 20px max(clamp(18px,4vw,56px),env(safe-area-inset-left))}
+.home>*{width:100%;max-width:1360px;margin-inline:auto}
+.home header{position:static;max-width:1360px;pointer-events:auto;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 32px}
+.home header h1,.home header p,.home footer{text-shadow:none}
+.home h1{font-size:clamp(44px,7vw,84px);line-height:.95;letter-spacing:-.02em}
+.home header p{font-size:clamp(17px,1.6vw,20px);margin-top:10px;max-width:46ch;text-wrap:balance}
+.home header .btn{margin:0}
+.home ul{list-style:none;padding:0;margin-block:clamp(20px,4vw,48px) auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(36px,4vw,56px) clamp(20px,3vw,44px)}
+.home li{position:relative}
+.home .pic{position:relative;aspect-ratio:11/6;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%);mask-image:linear-gradient(90deg,transparent,#000 14%)}
+.home .pic img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.home .bare{opacity:0}
+.home h2{font-size:clamp(24px,2.3vw,32px);line-height:1.1;font-weight:600;margin:14px 0 0;text-wrap:balance}
+.home li p{margin:4px 0 0;color:var(--soft);font-size:17px} .home li p+p{margin-top:0}
+.home .go{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.home .main::after{content:"";position:absolute;inset:0;border-radius:10px}      /* the whole card opens the car */
+.home .main:focus-visible{outline:0} .home .main:focus-visible::after{outline:3px solid var(--mark);outline-offset:6px}
+.home .film{position:relative;z-index:1}
+.home footer{position:static;margin-top:clamp(36px,5vw,64px);text-align:left;white-space:normal}
+@media (hover:hover){
+  .home .pic img{transition:opacity .3s}
+  .home li:hover .whole{opacity:0} .home li:hover .bare{opacity:1}      /* the body comes off */
+}
+@media (prefers-reduced-motion:reduce){.home .pic img{transition:none}}
+</style>
+</head>
+<body class="home">
+<header>
+  <div>
+    <h1>Unbolted</h1>
+    <p>Pick a car, turn it around, take it apart step by step and see what every part is.</p>
+  </div>
+  <a class="btn" href="https://www.youtube.com/@UnboltedCars" target="_blank" rel="noopener"><svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true"><rect width="22" height="16" rx="4.5" fill="var(--mark)"/><path d="M8.8 4.4v7.2L15 8z" fill="var(--mark-ink)"/></svg>Unbolted on YouTube</a>
+</header>
+<main>
+<ul>
+<!-- one per car, filled by scripts/web_site.py -->
+<li>
+  <div class="pic"><img class="whole" src="{{whole}}" width="1320" height="720" alt="3D model of the {{full}}"><picture><source media="(hover:hover)" srcset="{{bare}}"><img class="bare" src="data:," width="1320" height="720" alt=""></picture></div>
+  <h2>{{full}}</h2>
+  <p>{{sub}}</p>
+  <p>{{parts}} parts, {{steps}} steps down to the bare frame</p>
+  <div class="go"><a class="btn main" href="/{{car}}/" aria-label="Take the {{full}} apart">Take it apart</a><a class="btn film" href="{{video}}" target="_blank" rel="noopener" aria-label="Watch the video about the {{full}}">Watch the video</a></div>
+</li>
+<!-- end -->
+</ul>
+</main>
+<footer>Not affiliated with {{makers}}.</footer>
+</body>
+</html>

@@ -7,7 +7,7 @@ import re
 
 PAGE = dict(      # the page's own words (web/page/index.html, scripts/web_site.py)
     title="Toyota Land Cruiser FJ40 in 3D, part by part", desc="Rotate a 1977 Toyota Land Cruiser FJ40 in 3D, take it apart in {steps} steps, and click any of {parts} parts to see what it is.",
-    aria="a Land Cruiser FJ40", h1="Land Cruiser FJ40, part by part", sub="1977, US market, 2F engine", short="FJ40", codes="Toyota code", example="the 1977 US truck had six bolts here",
+    aria="a Land Cruiser FJ40", h1="Land Cruiser FJ40, part by part", sub="1977, US market, 2F engine", full="Toyota Land Cruiser FJ40", short="FJ40", codes="Toyota code", example="the 1977 US truck had six bolts here",
     told='<a href="https://forum.ih8mud.com/threads/1976-78-fj40-taken-apart-in-3d-what-did-i-get-wrong.1387414/" target="_blank" rel="noopener">in the IH8MUD thread</a> or <a href="https://youtu.be/hvc776yx-Ys" target="_blank" rel="noopener">under the video</a>',
     video="https://youtu.be/hvc776yx-Ys", maker="Toyota", cover="cover.jpg", cover_alt="A light blue FJ40 with its parts laid out on the floor around it",
     js=dict(code="Toyota code", shop="https://www.ebay.com/sch/i.html?_nkw=", shopwords="Toyota Land Cruiser FJ40"),
