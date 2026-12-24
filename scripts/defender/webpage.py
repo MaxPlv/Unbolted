@@ -17,11 +17,10 @@ LABELS = {"body_bonnet_badge": "DEFENDER name plate, front", "eng_injection_pump
 INFO = {      # added to what the model says, or put right
     **{k: {"Fixing": "Bolted to the bulkhead and the radiator grille panel"} for k in ("body_wing_L", "body_wing_R")}, "int_cubby_box": {"Contains": "Storage under the lid"},
     **{k: {"Wheel Rim": "Pressed steel, 16 in"} for k in ("wheel_FL", "wheel_FR", "wheel_RL", "wheel_RR")}, "wheel_spare": {"Wheel Rim": "Pressed steel, 16 in", "Fixing": "3 nuts on the rear door carrier"},
+    **{k: {"Type": "Solid cast iron disc"} for k in ("ax_disc_FL", "ax_disc_FR")},      # LRL 0097: the 90 has solid front discs
 }
 
-DISCS = "Vented discs are shown. The sources disagree here: this car may have left the factory with solid front discs."
 NOTES = {     # what is not certain is said on the page (research/defender_audit.md, "Известные отличия")
-    "ax_disc_FL": DISCS, "ax_disc_FR": DISCS, "ax_caliper_FL": DISCS, "ax_caliper_FR": DISCS,
     "eng_flywheel_housing": "Outline follows the catalogue figure. Its depth and ribs are approximate.",
     "eng_heat_shield": "Shape and size are approximate.",
     "eng_boost_pipe": "Its route behind the cylinder head is approximate.", "eng_heater_return_pipe": "Its route is approximate.", "anc_fuel_lines": "The route of the return line is approximate.",
@@ -39,7 +38,7 @@ CODES = {
     "wheel_RL_nuts": "RRD500010", "wheel_RR_nuts": "RRD500010", "wheel_spare_nuts": "RRD500010", "ax_aframe_balljoint": "RHF500110", "ax_spring_FL": "NRC9446", "ax_spring_FR": "NRC9447",
     "ax_spring_RL": "NRC9448", "ax_spring_RR": "NRC9449", "ax_shock_FL": "STC3766", "ax_shock_FR": "STC3766", "ax_shock_RL": "STC3767", "ax_shock_RR": "STC3767", "ax_shock_bracket_RL": "LR041260",
     "ax_shock_bracket_RR": "LR041260", "ax_radius_arm_L": "LR041266", "ax_radius_arm_R": "LR041266", "ax_trailing_arm_L": "LR049068", "ax_trailing_arm_R": "LR049068", "ax_panhard": "RBI500020",
-    "ax_panhard_bracket": "NTC9461", "ax_aframe": "LR045324 (left link), NTC2706 (right link)", "ax_steer_tie_bar": "LR041261", "ax_disc_RL": "LR017953", "ax_disc_RR": "LR017953",
+    "ax_panhard_bracket": "NTC9461", "ax_aframe": "LR045324 (left link), NTC2706 (right link)", "ax_steer_tie_bar": "LR041261", "ax_disc_FL": "LR017951", "ax_disc_FR": "LR017951", "ax_disc_RL": "LR017953", "ax_disc_RR": "LR017953",
     "ax_caliper_RR": "SMC500110", "ax_caliper_RL": "SMC500240", "ax_drop_arm": "QFW000030", "ax_drag_link": "ANR2860 (tube)", "ax_track_rod": "LR041267", "ax_steering_damper": "RTC4472",
     "ax_swivel_ball_FL": "FTC5366", "ax_swivel_ball_FR": "FTC5366", "ax_swivel_FR": "FTC5298", "ax_swivel_FL": "FTC5297", "ax_breather_front": "FTC2177", "ax_halfshaft_FR": "TDB500280",
     "ax_halfshaft_FL": "TDB500290", "ax_halfshaft_RR": "FTC3270", "ax_halfshaft_RL": "FTC3271", "ax_hub_FL": "RUB500240", "ax_hub_FR": "RUB500240", "ax_hub_RL": "RUB500240", "ax_hub_RR": "RUB500240",
@@ -85,7 +84,7 @@ CODES = {
     "body_windscreen_glass": "LR042760", "body_interior_mirror": "CTB500140", "body_sun_visor_R": "MXC1394LUH", "body_sun_visor_L": "MXC1395LUH", "body_wipers": "PRC4277 (arm), LR079891 (blade)",
     "body_door_R": "BDA710020", "body_door_L": "BDA710030", "body_door_glass_R": "ALR4773", "body_door_glass_L": "ALR4771", "body_door_handle_R": "MXC7652", "body_door_handle_L": "MXC7651",
     "body_door_hinges_R": "LR077708 (upper), LR074026 (lower)", "body_door_hinges_L": "LR077707 (upper), LR077690 (lower)", "body_mirror_L": "MTC5084 (head), MTC5083 (arm)",
-    "body_mirror_R": "MTC5084 (head), MTC5083 (arm)", "body_sill_R": "RTC6205", "body_sill_L": "RTC6206", "body_lamp_cover_R": "MTC7878", "body_lamp_cover_L": "MTC7879", "body_fuel_cap": "STC4072",
+    "body_mirror_R": "MTC5084 (head), MTC5083 (arm)", "body_sill_R": "RTC6205", "body_sill_L": "RTC6206", "body_lamp_cover_R": "MTC7878", "body_lamp_cover_L": "MTC7879", "body_fuel_cap": "STC4072", "body_spare_carrier": "ALR2378 (plate), ALR4125 (stud plate)",
     "body_side_R": "MWC9450", "body_side_L": "MWC9451", "body_side_seals_R": "MXC3684 (top), ALR5056 (lower)", "body_side_seals_L": "MXC3685 (top), ALR5056 (lower)", "body_side_window_R": "MWC4734",
     "body_side_window_L": "MWC4735", "body_quarter_glass_L": "MWC4715", "body_quarter_glass_R": "MWC4715", "body_alpine_light_L": "MWC4714", "body_alpine_light_R": "MWC4714",
     "body_roof": "AKA710750LYQ", "body_headlining": "LR033204 (front), LR033216 (rear)", "body_rear_door": "ALR6851", "body_rear_door_seal": "LR044314", "body_rear_door_glass": "MWC4713 (heated)",
