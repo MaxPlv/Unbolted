@@ -18,12 +18,12 @@
 /Applications/Blender.app/Contents/MacOS/Blender -b build/fj40_web.blend --factory-startup -P scripts/web_export.py -- --out web/fj40 --tris 700000 --fine 0.003
 .venv/bin/python scripts/web_float.py web/fj40   # не висят ли детали в воздухе после какого-нибудь шага; до web_pack
 .venv/bin/python scripts/web_pack.py web/fj40
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P scripts/web_shade.py -- web/fj40   # затенение щелей, всегда после web_pack
+renderq --draft /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P scripts/web_shade.py -- web/fj40   # затенение щелей, всегда после web_pack; считает видеокарта, поэтому через очередь renderq
 # вторая машина, Defender: те же четыре шага, данные из модели build/defender_v3.blend
 CAR=defender /Applications/Blender.app/Contents/MacOS/Blender -b build/defender_v3.blend --factory-startup --python-exit-code 1 -P scripts/web_export.py -- --out web/defender
 .venv/bin/python scripts/web_float.py web/defender   # не висят ли детали в воздухе после какого-нибудь шага; до web_pack
 .venv/bin/python scripts/web_pack.py web/defender
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P scripts/web_shade.py -- web/defender
+renderq --draft /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P scripts/web_shade.py -- web/defender
 # картинки для главной: целая машина и без кузова; после смены модели, на свежей сборке сайта
 python3 scripts/web_site.py && node scripts/web_cards.mjs fj40 && node scripts/web_cards.mjs defender
 scripts/web_deploy.sh        # собирает web/unbolted/public и выкладывает: сначала файлы, через минуту страницу

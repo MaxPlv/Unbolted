@@ -140,7 +140,8 @@ SAME = {      # name on the page: what people type instead
     "hardtop": "hard top", "center arm": "bell crank, bellcrank, idler arm", "relay rod": "center link", "master cylinder": "brake master", "timing gear": "timing chain, timing belt", "tail pipe": "tailpipe",
 }
 
-FINE = r"(seat|jump)_\w+_pad|steering|horn_pad|horn_button|^wheel_(rim|spider|hub|pad)|horn_|insulator_plate|air_cleaner_cap$|exhaust_manifold_casting|headlamp_(rim|lens)|brake_drum|(window|windscreen|glass|door)\w*(seal|gasket|rubber)|bezel"      # meshes in plain sight that must stay smooth
+FINE = r"^bib_slot_recess|(seat|jump)_\w+_pad|steering|horn_pad|horn_button|^wheel_(rim|spider|hub|pad)|horn_|insulator_plate|air_cleaner_cap$|exhaust_manifold_casting|headlamp_(rim|lens)|brake_drum|(window|windscreen|glass|door)\w*(seal|gasket|rubber)|bezel"      # meshes in plain sight that must stay smooth
+WHOLE = r"^bib_panel$"      # not simplified at all: a flat panel whose points carry the shading
 STEPS = [      # the page's own order: (part, the part whose step it joins); a list makes a step of its own before the named part
     (["trn_vacuum_pipes", "anc_choke_cable", "anc_heater_blower", "anc_fuel_lines"], "body_tub"),      # they hang on the firewall and the inner fenders: nothing may stay in the air
     ("int_mat_F", "int_pedals"), ("anc_cooling_hoses", "anc_radiator"),      # the pedals and levers stand on the mat, the hoses hang between radiator and engine

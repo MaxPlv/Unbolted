@@ -1,6 +1,6 @@
 """Shading for the interactive page: how much light reaches every vertex, and which meshes nobody can see.
 
-    blender -b --factory-startup -P scripts/web_shade.py -- web/fj40      (after web_export.py and web_pack.py)
+    renderq --draft blender -b --factory-startup -P scripts/web_shade.py -- web/fj40      (after web_export.py and web_pack.py)
 
 Three values per vertex go to the end of car.bin: the part on its own, in its unit, and in the complete car (the page mixes them as the
 car comes apart). They sit in bytes that the vertices carried empty, so the picture costs no memory and no extra drawing. car.json gets

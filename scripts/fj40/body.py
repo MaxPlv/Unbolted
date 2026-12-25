@@ -418,8 +418,8 @@ def grid(bm, rows):
             bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
 
 
-def mesh_net(name, x, y0, y1, z0, z1, py=0.0255, pz=0.0145, w=0.0046, t=0.002, inside=None, **kw):
-    """Expanded-metal mesh in the plane x: rows of flattened hexagons with sides py apart."""
+def mesh_net(name, x, y0, y1, z0, z1, py=0.0262, pz=0.0152, w=0.0018, t=0.0016, inside=None, **kw):
+    """Expanded-metal mesh in the plane x: diamonds py wide and pz high with narrow joints (close-up of the 1976 museum truck)."""
     bm = bmesh.new()
 
     def bar(a, b):
@@ -435,20 +435,20 @@ def mesh_net(name, x, y0, y1, z0, z1, py=0.0255, pz=0.0145, w=0.0046, t=0.002, i
             j = (i + 1) % 4
             bm.faces.new((lo[i], hi[i], hi[j], lo[j]))
 
-    n_z = int(round((z1 - z0) / pz))
+    n_z = int(round((z1 - z0) / (pz / 2)))               # every row is a zigzag that touches the next one, two rows make a diamond
     pz = (z1 - z0) / n_z
     n_y = int(round((y1 - y0) / (py / 2)))
     hy = (y1 - y0) / n_y
     for k in range(n_z + 1):
         zc = z0 + k * pz
-        up = lambda i: zc + (pz * 0.5 if (i + k) % 2 else 0.0)
+        up = lambda i: zc + (pz if (i + k) % 2 else 0.0)
         for i in range(n_y):
             ya = y0 + i * hy
             za, zb = up(i), up(i + 1)
-            if max(za, zb) > z1 or (inside and not inside(ya + hy / 2, (za + zb) / 2)):
+            if max(za, zb) > z1 + 1e-6 or (inside and not inside(ya + hy / 2, (za + zb) / 2)):
                 continue
-            bar((ya, za), (ya + hy * 0.14, za))
-            bar((ya + hy * 0.14, za), (ya + hy, zb))
+            bar((ya, za), (ya + hy * 0.10, za))
+            bar((ya + hy * 0.10, za), (ya + hy, zb))
     return lib.obj_from_bm(name, bm, smooth=None, **kw)
 
 
@@ -633,9 +633,8 @@ def build_bonnet():
     zb = S.Z_BONNET_FRONT - 0.002
     pl = lib.prism("m", [(ys[0], zb), (ys[-1], zb)] + [(y, hood_z(xm, y) - 0.005) for y in reversed(ys)], "YZ",
                    xm + 0.0015, xm + 0.0035, mat="body_mesh", bevel=0.0)
-    bars = [lib.box("m", xm, xm + 0.0015, y - 0.001, y + 0.001, zb, hood_z(xm, y) - 0.006, mat="body_mesh", bevel=0.0)
-            for y in [k * 0.0125 for k in range(-20, 21)]]
-    lib.join("bonnet_air_slot_mesh", [pl] + bars, asm=a)
+    net = mesh_net("m", xm - 0.0001, -0.255, 0.255, zb + 0.0005, hood_z(xm, 0.0) - 0.006, mat="body_mesh", inside=lambda y, z: z < hood_z(xm, y) - 0.013)
+    lib.join("bonnet_air_slot_mesh", [pl, net], asm=a)
     # louvres pressed into the rear shoulders, eight a side
     for sy, sn, _ in SIDES:
         lv = []
@@ -1079,23 +1078,83 @@ Z_BIB_T = S.Z_BONNET_FRONT - 0.004
 Z_BIB_B = 0.628                  # bottom edge (photo 8: 0.632)
 RAD_X = X0 + 0.019                # front face of the radiator's side flanges (ancillaries.py) ...
 RAD_BOLTS = (0.317, (0.740, 0.834, 0.928))   # ... and its mounting bolts: |Y|, heights
+# The bezel (53111), its grille and the slots below: read off photos of an all-original 1976 US truck, landcruiserhm.com museum no. 52 (pictures
+# 001 from the front, 004, 018 close-up), scaled by the headlamps (750 apart); 1002 x 253 and the screws agree with the 1978 truck's front photo
 BZ = 0.030                       # how far the bezel stands out
-MESH = (0.256, 0.079)            # half width and height of the grille opening
+R_BEZEL = 0.1265                 # its outline: half circles round the lamps
+BEZEL_SCREW = (0.295, 0.1175)    # its four screws from the middle: |Y|, |Z|
+MESH = (0.2400, 0.076)           # half width (at the top corners) and height of the grille opening
+Z_OPEN = -0.014                  # its middle is lower than the lamps (15 mm on photo 001, 14 on the 1978 truck)
+SLOT = (0.1755, 0.7035, 0.0995, 0.0252)     # slots below the bezel: |Y|, Z, half width and height
 
 
-def stadium(cy, cz, half, r, n=20):
-    return ([(cy + half + r * math.cos(t), cz + r * math.sin(t))
-             for t in (math.radians(-90 + 180.0 * k / n) for k in range(n + 1))] +
-            [(cy - half + r * math.cos(t), cz + r * math.sin(t))
-             for t in (math.radians(90 + 180.0 * k / n) for k in range(n + 1))])
+def stadium(cy, cz, half, r, n=28, d=None):
+    """Half circles joined by straight edges; d (how far inside the bezel's outline) makes the straight edges go round the bezel's screws."""
+    ys = {0.0}
+    for k in range(-20, 21):
+        ys |= {s * BEZEL_SCREW[0] + 0.001 * k for s in (-1, 1)}
+    edge = R_BEZEL - BEZEL_SCREW[1]
+
+    def dent(y):
+        if d is None or d < 0.006:
+            return 0.0
+        e, rho = abs(abs(y) - BEZEL_SCREW[0]), 0.0110 + d - 0.0128
+        q = edge + math.sqrt(max(0.0, rho * rho - e * e))
+        h = max(0.0, 0.0045 - abs(q - d)) / 0.0045 if e < rho + 0.004 else 0.0
+        return max(0.0, max(q, d) + h * h * 0.0045 / 4 - d)
+    ys = sorted(ys)
+    return ([(cy + half + r * math.cos(t), cz + r * math.sin(t)) for t in (math.radians(-90 + 180.0 * k / n) for k in range(n + 1))] +
+            [(cy + y, cz + r - dent(y)) for y in reversed(ys)] +
+            [(cy - half + r * math.cos(t), cz + r * math.sin(t)) for t in (math.radians(90 + 180.0 * k / n) for k in range(n + 1))] +
+            [(cy + y, cz - r + dent(y)) for y in ys])
 
 
-def grille_opening(g=0.0, n=10):
-    """Opening between the headlamps: its ends are hollowed round the lamps."""
-    hw, hh = MESH[0] + g, MESH[1] + g
-    end = [(hw - 0.016 * math.cos(math.pi / 2 * t) ** 1.0, hh * t) for t in (lerp(-0.94, 0.94, k / n) for k in range(n + 1))]
-    end = [(hw - 0.010, -hh)] + end + [(hw - 0.010, hh)]
-    return [(y, Z_HL + z) for y, z in end] + [(-y, Z_HL + z) for y, z in reversed(end)]
+def grille_opening(g=0.0, n=20, m=6, r=0.006):
+    """Opening between the headlamps: its ends are hollowed round the lamps (narrowest level with them), wider at the bottom, corners rounded."""
+    zc = MESH[1] - r
+    wave = lambda z, end, wide: 0.230 + wide * 0.5 * (1.0 - math.cos(math.pi * (z + Z_OPEN) / (end + Z_OPEN)))
+    at = lambda z: g + (wave(z, zc, 0.0100) if z > -Z_OPEN else wave(z, -zc, 0.0170))
+    q = r + g
+    half = [(at(-zc) - q + q * math.sin(t), -zc - q * math.cos(t)) for t in (math.pi / 2 * k / m for k in range(m))]
+    half += [(at(z), z) for z in (lerp(-zc, zc, k / n) for k in range(n + 1))]
+    half += [(at(zc) - q + q * math.cos(t), zc + q * math.sin(t)) for t in (math.pi / 2 * k / m for k in range(1, m + 1))]
+    return [(y, Z_HL + Z_OPEN + z) for y, z in half] + [(-y, Z_HL + Z_OPEN + z) for y, z in reversed(half)]
+
+
+def pressed(name, loops, thick, **kw):
+    """A pressed sheet facing -X: every loop is a list of (outline, x) from its free edge to the flat face, the last rings are filled across."""
+    bm, rims = bmesh.new(), []
+    for rows in loops:
+        rings = [[bm.verts.new((x, y, z)) for y, z in ring] for ring, x in rows]
+        for p, q in zip(rings[:-1], rings[1:]):
+            for k in range(len(p)):
+                bm.faces.new((p[k], p[(k + 1) % len(p)], q[(k + 1) % len(p)], q[k]))
+        rims += [bm.edges.get((rings[-1][k], rings[-1][(k + 1) % len(rings[-1])])) for k in range(len(rings[-1]))]
+    flat = bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=rims, normal=(-1, 0, 0))["geom"]
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
+    if next(f for f in flat if isinstance(f, bmesh.types.BMFace)).normal.x > 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    _thicken(bm, thick)
+    kw.setdefault("smooth", 40)
+    return _finish(name, bm, **kw)
+
+
+def rounded_path(pts, n=5):
+    """An open line [(d, h, radius)] with its corners rounded."""
+    out = [pts[0][:2]]
+    for (ax, ay, _), (bx_, by_, r), (cx, cy, _) in zip(pts, pts[1:], pts[2:]):
+        b = Vector((bx_, by_))
+        u, w = Vector((ax, ay)) - b, Vector((cx, cy)) - b
+        ang = u.angle(w)
+        t = r / math.tan(ang / 2)
+        assert t < min(u.length, w.length), ("corner too round", bx_, by_, t, u.length, w.length)
+        c = b + (u.normalized() + w.normalized()).normalized() * (r / math.sin(ang / 2))
+        p, q = b + u.normalized() * t - c, b + w.normalized() * t - c
+        for k in range(n + 1):
+            v = p.lerp(q, k / n).normalized() * r + c
+            out.append((v.x, v.y))
+    return out + [pts[-1][:2]]
 
 
 def build_bib():
@@ -1115,17 +1174,23 @@ def build_bib():
     bm.to_mesh(ob.data)
     bm.free()
     skin(ob, lambda c, n: n.x < -0.05 or (n.x < 0.5 and abs(c.y) > 0.36 and n.z < 0.5))
-    slots = [(s * 0.1825, 0.7055) for s in (-1, 1)]
+    ys_, zs_, hs_, vs_ = SLOT
+    slots = [(s * ys_, zs_) for s in (-1, 1)]
+    pill = lambda d: lib.rect2d(-0.3445 + d, 0.3445 - d, zs_ - 0.0300 + d, zs_ + 0.0300 - d, 0.0275 - d, 8)
     cut = [ccyl((X0 - 0.02, s * Y_HL, Z_HL), (X0 + 0.03, s * Y_HL, Z_HL), 0.0955, seg=48) for s in (-1, 1)]
-    cut += [cprism(grille_opening(0.002), "YZ", X0 - 0.02, X0 + 0.03)]
-    cut += [cprism(lib.rect2d(y - 0.1025, y + 0.1025, z - 0.0235, z + 0.0235, 0.018, 5), "YZ", X0 - 0.02, X0 + 0.03) for y, z in slots]
+    cut += [cprism(grille_opening(0.012), "YZ", X0 - 0.02, X0 + 0.03), cprism(pill(0.0), "YZ", X0 - 0.02, X0 + 0.03)]
     lib.boolean_cut(ob, cut)
+    # points all over the flat face: on the web page its shading runs from point to point, long triangles gave dark wedges round the bezel
+    slice_mesh(ob, 1, [0.025 * k for k in range(-20, 21)])
+    slice_mesh(ob, 2, [Z_HL + 0.0125 + 0.025 * k for k in range(-9, 7)])
     a.add(warp(ob, lambda x, y, z: (x, y + math.copysign(yb(x) - yn, y) if abs(y) > 0.48 else y, z)))
-    # rolled frames round the two lower slots, black mesh behind them
+    # one long pressed recess with both slots in it, their edges turned in; black mesh behind them
+    slot = lambda y, d: lib.rect2d(y - hs_ - d, y + hs_ + d, zs_ - vs_ - d, zs_ + vs_ + d, 0.0190 + d, 6)
+    edge = [(0.0, X0 + 0.0105), (0.0, X0 + 0.0068), (0.0004, X0 + 0.0054), (0.0013, X0 + 0.0045), (0.0026, X0 + 0.0041)]
+    pressed("bib_slot_recess", [[(pill(d), x) for d, x in ((0.0, X0 + 0.0001), (0.0004, X0 + 0.0008), (0.0012, X0 + 0.0030), (0.0017, X0 + 0.0038), (0.0021, X0 + 0.0041))]]
+            + [[(slot(y, d), x) for d, x in edge] for y, _ in slots], 0.0012, mat=BODY, asm=a)
     for k, (y, z) in enumerate(slots):
-        lib.prism(f"bib_slot_frame_{k}", lib.rect2d(y - 0.108, y + 0.108, z - 0.029, z + 0.029, 0.022, 5), "YZ", X0 - 0.0025, X0 + 0.0005,
-                  holes=[lib.rect2d(y - 0.1025, y + 0.1025, z - 0.0235, z + 0.0235, 0.018, 5)], mat=BODY, asm=a, bevel=0.001)
-        mesh_net(f"bib_slot_mesh_{k}", X0 + 0.0045, y - 0.106, y + 0.106, z - 0.027, z + 0.027, mat="body_mesh", asm=a)
+        mesh_net(f"bib_slot_mesh_{k}", X0 + 0.0110, y - hs_ - 0.004, y + hs_ + 0.004, z - vs_ - 0.003, z + vs_ + 0.003, mat="body_mesh", asm=a)
     # 53152 "hinge, radiator cover support" (photos 8, 41 and 63 of the 1978 car): a leaf with two bolts on the cover, a barrel with a pin just
     # below the cover's lower edge and a forked foot that reaches back onto the top flange of the frame's first cross-member (chassis.py Z_CM1,
     # X_CM1), two bolts down through it. Heights measured on photo 8 from the headlamps (750 apart, 880 high): foot's underside at Z 0.5785,
@@ -1157,35 +1222,30 @@ def build_bib():
         "Shape": "Oval ends round the headlamps, grille between them",
         "Colour": "White on every body colour",
     })
-    xb = X0 - BZ
-    # its rounded edges are built ring by ring: a bevel modifier folds the narrow webs beside the lamps over (black slivers)
-    R, N = 0.010, 5
-    loops = [lambda d: stadium(0.0, Z_HL, Y_HL, 0.130 - d), lambda d: lib.circle2d(Y_HL, Z_HL, 0.0965 + d, 64),
-             lambda d: lib.circle2d(-Y_HL, Z_HL, 0.0965 + d, 64), lambda d: grille_opening(d)]
-    bm = bmesh.new()
-    steps = [(0.0, X0)] + [(R * (1 - math.cos(t)), xb + R * (1 - math.sin(t))) for t in (math.pi / 2 * k / N for k in range(N + 1))]
-    rims = ([], [])
-    for lp in loops:
-        rings = [[bm.verts.new((x, y, z)) for y, z in lp(d)] for d, x in steps]
-        for p, q in zip(rings[:-1], rings[1:]):
-            for k in range(len(p)):
-                bm.faces.new((p[k], p[(k + 1) % len(p)], q[(k + 1) % len(p)], q[k]))
-        for rim, ring in zip(rims, (rings[0], rings[-1])):
-            rim += [bm.edges.get((ring[k], ring[(k + 1) % len(ring)])) for k in range(len(ring))]
-    for rim in rims:
-        bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=rim, normal=(1, 0, 0))
-    lib.obj_from_bm("bezel", bm, mat=ROOF, asm=bz, bevel=0.0, smooth=40)
-    scr = [(y, Z_HL + s * 0.113) for y in (-0.315, 0.315) for s in (-1, 1)]
-    lib.join("bezel_screws", [lib.cyl("s", (xb - 0.0025, y, z), (xb + 0.004, y, z), 0.0062, seg=16, edge=0.001, mat="steel_dark")
-                              for y, z in scr], asm=bz)
+    # a pressed plate: a flat flange all round that the screws go through, a step up to the raised face, a dent in the step at every screw,
+    # wide round edges at the lamps and a tighter one at the grille
+    lip = rounded_path([(0.0, 0.0012, 0), (0.0, 0.0120, 0.0028), (0.0128, 0.0120, 0.0035), (0.0182, BZ, 0.0042), (0.0216, BZ, 0)])
+    well = lambda r, n, low: [(0.0, X0 - low)] + [(r * (1 - math.cos(t)), X0 - BZ + r * (1 - math.sin(t))) for t in (math.pi / 2 * k / n for k in range(n + 1))] + [(r + 0.0010, X0 - BZ)]
+    pressed("bezel", [[(stadium(0.0, Z_HL, Y_HL, R_BEZEL - d, d=d), X0 - h) for d, h in lip]]
+            + [[(lib.circle2d(s * Y_HL, Z_HL, 0.0965 + d, 72), x) for d, x in well(0.0070, 6, 0.0070)] for s in (-1, 1)]
+            + [[(grille_opening(d), x) for d, x in well(0.0050, 5, 0.0010)]], 0.0012, mat=ROOF, asm=bz)
+    xs_ = X0 - 0.0120
+    scr = []
+    for sy_, sz_ in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+        y, z = sy_ * BEZEL_SCREW[0], Z_HL + sz_ * BEZEL_SCREW[1]
+        scr.append(lib.lathe("s", [(0.0, 0.0), (0.0050, 0.0), (0.0050, 0.0008), (0.0043, 0.0021), (0.0026, 0.0029), (0.0, 0.0031)], origin=(xs_, y, z), axis=(-1, 0, 0),
+                             seg=20, mat=ROOF, smooth=50))
+        scr += [lib.box("s", xs_ - 0.0033, xs_ - 0.0020, y - a_, y + a_, z - b_, z + b_, mat="steel_dark", bevel=0.0) for a_, b_ in ((0.0024, 0.0005), (0.0005, 0.0024))]
+    lib.join("bezel_screws", scr, asm=bz)
 
     gr = Asm("body_grille", "Radiator grille", G, parent=a, out=(-1, 0, 0), info={
-        "Type": "Coarse steel mesh behind the bezel",
+        "Type": "Diamond steel mesh behind the bezel",
     })
-    xg = X0 - 0.009
-    mesh_net("grille_mesh", xg, -MESH[0] + 0.001, MESH[0] - 0.001, Z_HL - MESH[1] + 0.001, Z_HL + MESH[1] - 0.001, mat="body_mesh",
-             asm=gr, inside=lambda y, z: abs(y) < MESH[0] - 0.006 - 0.016 * math.cos(math.pi / 2 * (z - Z_HL) / MESH[1]))
-    lib.prism("grille_frame", grille_opening(-0.0006), "YZ", xg - 0.002, xg + 0.004, holes=[grille_opening(-0.005)],
+    xg = X0 + 0.0110                 # behind the panel; its opening is larger than the bezel's, no body colour shows inside (018)
+    hw_, hh_, zo_ = 0.264, MESH[1] + 0.013, Z_HL + Z_OPEN
+    mesh_net("grille_mesh", xg, -hw_, hw_, zo_ - hh_, zo_ + hh_, mat="body_mesh", asm=gr)
+    lib.prism("grille_frame", lib.rect2d(-hw_ - 0.002, hw_ + 0.002, zo_ - hh_ - 0.002, zo_ + hh_ + 0.002, 0.006, 4), "YZ", xg - 0.0002, xg + 0.0022,
+              holes=[grille_opening(0.0095)],
               mat="body_mesh", asm=gr, bevel=0.0)
 
     for sy, sn, side_ in SIDES:
@@ -1232,8 +1292,41 @@ def build_bib():
                   origin=c, axis=ax, seg=96, closed=True, mat="steel_brushed", asm=hl, smooth=60)
 
     bd = Asm("body_bib_badge", "Grille lettering", G, parent=a, out=(-1, 0, 0))
-    letters("grille_lettering", "TOYOTA", 0.272, 0.006, _font("Arial Bold.ttf", "LiberationSans-Bold.ttf"),
-            lambda u, v, n: (xg - 0.0022 - n, -u, Z_HL + v), 1.25, height=0.034, mat="body_cream", asm=bd)
+    # wide letters of even strokes, 268 x 29 overall, cream faces on black blocks that stand on the mesh (photo 018)
+    T_ = [(-21, 29), (-21, 23.2), (-3.2, 23.2), (-3.2, 0), (3.2, 0), (3.2, 23.2), (21, 23.2), (21, 29)]
+    Y_ = [(-3.2, 0), (3.2, 0), (3.2, 11.6), (22, 29), (13.4, 29), (0, 16.8), (-13.4, 29), (-22, 29), (-3.2, 11.6)]
+    A_ = [(-22.5, 0), (-14.7, 0), (-11.3, 5.4), (11.3, 5.4), (14.7, 0), (22.5, 0), (4.6, 29), (-4.6, 29)]
+    bar = [(-8.0, 10.6), (8.0, 10.6), (1.0, 22.6), (-1.0, 22.6)]
+    ring_ = lambda d: [(x_, z_) for x_, z_ in lib.rect2d(-20 - d, 20 + d, -d, 29 + d, 8.5 + d, 6)]
+    hole_ = lambda d: [(x_, z_) for x_, z_ in lib.rect2d(-13.6 + d, 13.6 - d, 5.8 + d, 23.2 - d, max(0.6, 3.4 - d), 5)]
+    o = 1.1                                                                       # how far the black shows round the cream
+    word = [(lambda d: grown(T_, d), None, 42), (ring_, hole_, 40), (lambda d: grown(Y_, d), None, 44), (ring_, hole_, 40), (lambda d: grown(T_, d), None, 42),
+            (lambda d: grown(A_, d), lambda d: grown(bar, -d), 45)]
+    at, cream, black = -134.0, [], []
+    for out_, in_, wide in word:
+        place = lambda pts: [(-(at + wide / 2 + x_) / 1000.0, Z_HL - 0.0025 + (z_ - 14.5) / 1000.0) for x_, z_ in pts]
+        for bag, d, x0_, x1_, mt in ((cream, 0.0, X0 + 0.0012, X0 + 0.0030, "body_cream"), (black, o, X0 + 0.0020, xg - 0.0028, "body_mesh")):
+            bag.append(lib.prism("t", place(out_(d)), "YZ", x0_, x1_, holes=[place(in_(d))] if in_ else [], mat=mt, bevel=0.0))
+        at += wide + 3.0
+    lib.join("grille_lettering", cream, asm=bd)
+    # all on one flat black strip across the mesh: no mesh shows between the letters
+    black.append(lib.box("t", xg - 0.0030, xg + 0.0004, -0.236, 0.236, Z_HL - 0.0025 - 0.0165, Z_HL - 0.0025 + 0.0165, mat="body_mesh", bevel=0.0008))
+    lib.join("grille_lettering_blocks", black, asm=bd)
+
+
+def grown(pts, d):
+    """A closed outline moved outward by d (inward when negative), corners kept sharp."""
+    if abs(d) < 1e-9:
+        return list(pts)
+    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))
+    s, out = (1 if area > 0 else -1), []
+    for p, q, r in zip(pts[-1:] + pts[:-1], pts, pts[1:] + pts[:1]):
+        u, w = (Vector(q) - Vector(p)).normalized(), (Vector(r) - Vector(q)).normalized()
+        nu, nw = Vector((u.y, -u.x)) * s, Vector((w.y, -w.x)) * s
+        m = (nu + nw).normalized()
+        v = Vector(q) + m * min(d / max(0.35, m.dot(nu)), 2.5 * abs(d)) if d > 0 else Vector(q) + m * d / max(0.35, m.dot(nu))
+        out.append((v.x, v.y))
+    return out
 
 
 # --------------------------------------------------------------------------

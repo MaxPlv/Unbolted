@@ -128,7 +128,7 @@ def light(name, me0, size, scale):
     the black backing of the Land Cruiser badge once came out as torn spikes, round bores as hexagons."""
     A = tris(me0); t = len(A[1]); want = first = budget(t, k) / t; fine = bool(re.search(getattr(W, "FINE", "$^"), name))
     if fine: want = min(1, 3 * want)
-    if want >= 0.97: return A
+    if want >= 0.97 or re.search(getattr(W, "WHOLE", "$^"), name): return A             # WHOLE: flat panels with points added for even shading
     ta = BVHTree.FromPolygons(A[0].tolist(), A[1].tolist())
     o = bpy.data.objects.new("light", me0); bpy.context.scene.collection.objects.link(o)
     o.modifiers.new("w", "TRIANGULATE"); d = o.modifiers.new("d", "DECIMATE"); d.use_collapse_triangulate = True
