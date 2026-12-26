@@ -19,7 +19,7 @@ Departures from spec.py, all inside this module:
   * steering wheel centre at X 1.340 on the spec's column line (one straight line with the lower shaft and
     the steering box of axles.py), dia 0.45: on a square side photo the top of the rim is at X 1.23, Z 1.50;
   * clutch pushrod at Y -0.600 (outboard of the brake booster, photo), not P_CLUTCH_MASTER;
-  * roll-bar hoop at X 1.825, |Y| 0.620: its right leg passes inboard of the filler neck of chassis.py.
+  * roll-bar hoop on the front of the wheel boxes, X 2.020, |Y| 0.7235; its rear feet at X 2.731 (owner's measurements, see _roll_bar).
 
 What the neighbours give this module:
   body.py         firewall face X 0.687 with holes for the column, both pushrods, accelerator rod, two
@@ -112,7 +112,7 @@ COL_LEN = (WHEEL_C - COL_B).length
 Y_SEAT = 0.382
 HW_SEAT = 0.225
 Z_PAN = 0.936                                 # top of both seat pans
-X_RB, Y_RB, R_RB = 1.825, 0.620, 0.0240       # roll bar hoop
+X_RB, Y_RB, R_RB = 2.020, 0.7235, 0.0260      # roll bar hoop: 59 in across the legs, 2 in tube
 Y_HB = -0.190                                 # parking-brake handle
 Y_CLUTCH = -0.600                             # clutch pushrod (ancillaries.py puts the master cylinder there)
 HEAT_DUCT = (0.470, 0.850, 0.045)             # blower duct through the firewall: Y, Z, r of the hole
@@ -395,10 +395,11 @@ def _sleeve(name, pts, r_out, r_in, fillet, **kw):
     return lib.join(name, [a, b] + ends)
 
 
-def _seat_pad(name, L, W, T, r, M, pleats, insert_w, pl_len, pl_off=0.0, crown=0.006, taper=0.0, rc=0.07, seams=(), asm=None):
+def _seat_pad(name, L, W, T, r, M, pleats, insert_w, pl_len, pl_off=0.0, crown=0.006, taper=0.0, rc=0.07, seams=(), asm=None, welt=None, rc_back=None):
     """Vinyl seat pad: body rounded in plan, heat-pressed pleats along the local x axis, piping.
 
-    taper narrows the +x end; rc = corner radius in plan; seams = x positions of cross seams.
+    taper narrows the +x end; rc = corner radius in plan (rc_back: at the -x end); seams = x positions of cross seams;
+    welt = height of the piping.
     """
     obs = [_pad(name + "_body", L, W, T, r, crown=crown, k=5, n=(12, 10, 1))]
     pw = insert_w / max(pleats, 1)
@@ -407,7 +408,7 @@ def _seat_pad(name, L, W, T, r, M, pleats, insert_w, pl_len, pl_off=0.0, crown=0
         lift = crown * (1 - (y / (W / 2)) ** 2)
         obs.append(_pad(f"{name}_pleat_{i}", pl_len, pw - 0.0012, 0.026, 0.0115, k=4, n=(8, 2, 1),
                         offset=(pl_off, y, T - 0.0215 + lift)))
-    loop = _loop_pts(L / 2 + 0.0005, W / 2 + 0.0005, r, T * 0.62, n=8)
+    loop = _loop_pts(L / 2 + 0.0005, W / 2 + 0.0005, r, welt or T * 0.62, n=8)
     P = []
     for a, b in zip(loop, loop[1:]):                       # extra points: the outline is bent below
         m = max(1, int((b - a).length / 0.02))
@@ -424,8 +425,9 @@ def _seat_pad(name, L, W, T, r, M, pleats, insert_w, pl_len, pl_off=0.0, crown=0
     for v in ob.data.vertices:
         x, y, z = v.co
         f = 1.0 - taper * (x / L + 0.5)
-        d = max(0.0, abs(x) - (L / 2 - rc))
-        f *= (W / 2 - rc + math.sqrt(max(0.0, rc * rc - min(d, rc) ** 2))) / (W / 2)
+        rr = rc if x > 0 or rc_back is None else rc_back
+        d = max(0.0, abs(x) - (L / 2 - rr))
+        f *= (W / 2 - rr + math.sqrt(max(0.0, rr * rr - min(d, rr) ** 2))) / (W / 2)
         v.co = (x, y * max(f, 0.02), z)
     _T(ob, M)
     return ob
@@ -1542,50 +1544,105 @@ def _heater():
 # ----------------------------------------------------------------------------------------
 # roll bar (7453, 7309-7901)
 # ----------------------------------------------------------------------------------------
-Z_RB = 1.620                                   # axis of the cross tube
-Z_RBB = 1.094                                  # side frames and brackets, just under the body rail
-X_RBF, Y_RBF, R_RBF = 2.330, 0.744, 0.0170     # rear feet of the side frames, on the wheel boxes
-Y_RBS = 0.710                                  # their front ends, inboard of the vapour separator (chassis.py)
+# Owner's measurements of a 1977 US car (IH8MUD thread 1387414, post 45), inches: rear leg 21 straight + 7 of bend, side tube 19
+# straight + 7 of bend, hoop bend 9.5 high above the bracket and 11 wide, 59 across the legs. Tube 2 in (thread 1217429). The feet:
+# photos of 1977 floors, the front plate sits over the first rib of the wheel box, the rear one on the flat between the last two.
+# Bracket and pads: catalogue figure 74-53 and a 1975 car (Land Cruiser Heritage Museum). Position along the car: about +-1 cm.
+Z_RB = 1.8220                                  # axis of the cross tube, just under the headlining
+Z_RBB = 1.5850                                 # axis of the side tubes: top edge 28 in above the wheel box
+X_RBF = 2.7310                                 # rear legs
+RB_BEND = 0.170                                # their bend
+RB_EY, RB_EZ = 0.253, 0.195                    # corner of the hoop: width and height of the bend
+Z_WB = 0.9000                                  # top of the wheel boxes (body.py), their ribs 3.5 mm higher
+
+
+def _foot(x, y, rib, asm_bolts):
+    """Four-bolt plate of the roll bar; over a rib it is pressed up in the middle."""
+    z0, z1, h = Z_WB + 0.0004, Z_WB + 0.0060, 0.0600
+    pl = lib.prism("f", lib.rect2d(x - h, x + h, y - h, y + h, 0.018, 5), "XY", z0, z1, mat=BLK, bevel=0.0012)
+    obs = [pl]
+    if rib:
+        lib.boolean_cut(pl, [lib.box("c", x - 0.0180, x + 0.0180, y - h - 0.01, y + h + 0.01, z0 - 0.01, Z_WB + 0.0039, bevel=0.0)])
+        obs.append(lib.box("f", x - 0.0230, x + 0.0230, y - h + 0.0004, y + h - 0.0004, Z_WB + 0.0045, Z_WB + 0.0092, mat=BLK, bevel=0.0022))
+        z1 = Z_WB + 0.0092
+    obs.append(lib.cone("f", (x, y, z1 - 0.0005), (x, y, z1 + 0.0065), R_RB + 0.0065, R_RB + 0.0004, seg=32, mat=BLK))       # the weld
+    asm_bolts += [(x + dx, y + dy, Z_WB + 0.0060) for dx in (-0.0425, 0.0425) for dy in (-0.0425, 0.0425)]
+    return obs
+
+
+def _foot_bolts(name, pts, asm):
+    """91651-61025: M10, 17 mm across the flats, with a captive washer."""
+    lib.join(name, [_heads("b", pts, r=0.0112, h=0.0016), _heads("b", [(x, y, z + 0.0014) for x, y, z in pts], r=0.0097, h=0.0062, hexa=True)], asm=asm)
+
+
+def _u_pad(name, P, back, **kw):
+    """Moulded U-shaped pad along the path P: closed on the side `back`, open on the other, round the tube inside."""
+    P, back = [Vector(p) for p in P], Vector(back)
+    w, h, d, ri, r = 0.0355, 0.0375, 0.0170, R_RB + 0.0003, 0.0095
+    out = [(-w, -d)] + [(-w + r - r * math.cos(t), h - r + r * math.sin(t)) for t in (math.pi / 2 * k / 5 for k in range(6))]
+    out += [(-m, n) for m, n in reversed(out)]
+    inn = [(ri, -d)] + [(ri * math.cos(t), ri * math.sin(t)) for t in (math.pi * k / 16 for k in range(17))] + [(-ri, -d)]
+    secs = []
+    for i, p in enumerate(P):
+        t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+        m = back.cross(t).normalized()
+        secs.append([p + m * u + back * v for u, v in out + inn])
+    return lib.loft(name, secs, mat="int_foam", smooth=50, **kw)
 
 
 def _roll_bar():
     rb = Asm("int_roll_bar", "Roll bar", G, out=(0, 0, 1), info={
         "Construction": "steel tube hoop with two side frames",
-        "Padding": "on the upper corners",
-        "Fixing": "floor, wheel boxes and body sides",
+        "Tube": "about 52 mm",
+        "Fixing": "four-bolt feet on the rear wheel boxes",
     })
-    z0 = ZR + 0.0005
-    obs = [lib.tube("r", [(X_RB, -Y_RB, z0 + 0.004), (X_RB, -Y_RB, Z_RB), (X_RB, Y_RB, Z_RB), (X_RB, Y_RB, z0 + 0.004)], R_RB, seg=28, fillet=0.130, fillet_n=14, mat=BLK)]
-    fb = []
+    def hoop(t):                                             # 0 at the bend's lower end, pi/2 at the cross tube
+        return Y_RB - RB_EY + RB_EY * math.cos(t), Z_RB - RB_EZ + RB_EZ * math.sin(t)
+    arc = [hoop(math.pi / 2 * k / 20) for k in range(21)]
+    half = [(Y_RB, Z_WB + 0.0070)] + arc
+    path = [(X_RB, -y, z) for y, z in half] + [(X_RB, y, z) for y, z in reversed(half)]
+    obs, fb = [lib.tube("r", path, R_RB, seg=32, mat=BLK)], []
     for sy in (-1, 1):
-        xa, xb = X_RB - 0.036, X_RB + 0.030                  # ahead of the sloping front of the wheel box
-        obs.append(lib.prism("r", lib.rect2d(xa, xb, sy * Y_RB - 0.058, sy * Y_RB + 0.058, 0.006), "XY", z0, z0 + 0.0060, mat=BLK, bevel=0.0012))
-        fb += [(X_RB + dx, sy * Y_RB + dy, z0 + 0.0060) for dx in (-0.022, 0.017) for dy in (-0.043, 0.043)]
+        obs += _foot(X_RB, sy * Y_RB, True, fb)
     lib.join("roll_hoop", obs, asm=rb)
-    _heads("roll_foot_bolts", fb, r=0.0075, h=0.006, hexa=True, asm=rb)
+    _foot_bolts("roll_foot_bolts", fb, rb)
 
-    pa = Asm("int_roll_bar_pad", "Roll bar padding", G, parent=rb, out=(0, 0, 1), info={"Material": "foam under black vinyl"})
-    for sy, sn in ((-1, "L"), (1, "R")):
-        pts = [(X_RB, sy * Y_RB, Z_RB - 0.215), (X_RB, sy * Y_RB, Z_RB), (X_RB, sy * (Y_RB - 0.215), Z_RB)]
-        pa.add(_sleeve(f"roll_pad_{sn}", pts, 0.0320, R_RB + 0.0010, 0.130, mat="int_foam"))
+    pa = Asm("int_roll_bar_pad", "Roll bar padding", G, parent=rb, out=(0, 0, 1), info={"Material": "moulded foam, open at the front, screwed on"})
+    for sy, sn in ((-1, "L"), (1, "R")):                     # 74820A: on the corners of the hoop, towards the rear seats
+        t0 = 0.12
+        pts = [(X_RB, sy * y, z) for y, z in [hoop(t0 + (math.pi / 2 - t0) * k / 20) for k in range(21)] + [(0.440, Z_RB), (0.405, Z_RB)]]
+        pad = _u_pad("p", pts, (1, 0, 0))
+        scr = [(X_RB + 0.0372, sy * y, z) for y, z in (hoop(0.32), hoop(0.95), (0.430, Z_RB))]
+        lib.join(f"roll_pad_{sn}", [pad, _heads("p", scr, axis=(1, 0, 0), r=0.0052, h=0.0020)], asm=pa)
 
     for sy, sn, nm in ((-1, "L", "left"), (1, "R", "right")):
+        y = sy * Y_RB
         st = Asm(f"int_roll_bar_stay_{sn}", f"Roll bar side frame, {nm}", G, parent=rb, out=(0.6, 0, 0.5), info={"Runs To": "the top of the wheel box"})
-        zw = 0.9006 + 0.0035
-        tube = lib.tube("s", [(X_RB + 0.034, sy * Y_RBS, Z_RBB), (1.930, sy * Y_RBS, Z_RBB), (2.000, sy * Y_RBF, Z_RBB), (X_RBF, sy * Y_RBF, Z_RBB), (X_RBF, sy * Y_RBF, zw + 0.004)], R_RBF, seg=22, fillet=0.085, fillet_n=12, mat=BLK)
-        st.add(_sleeve(f"roll_stay_{sn}_pad", [(2.018, sy * Y_RBF, Z_RBB), (2.115, sy * Y_RBF, Z_RBB), (X_RB + 0.390, sy * Y_RBF, Z_RBB)], 0.0205, R_RBF + 0.0004, 0.02, mat="int_foam"))
-        ya, yb = sorted((sy * (Y_RBF - 0.018), sy * (Y_RBF + 0.030)))
-        foot = lib.prism("s", lib.rect2d(X_RBF - 0.045, X_RBF + 0.045, ya, yb, 0.006), "XY", zw, zw + 0.0055, mat=BLK, bevel=0.0012)
-        lib.join(f"roll_stay_{sn}", [tube, foot], asm=st)
-        _heads(f"roll_stay_{sn}_bolts", [(X_RBF + dx, sy * (Y_RBF + 0.006), zw + 0.0055) for dx in (-0.033, 0.033)], r=0.0060, h=0.005, hexa=True, asm=st)
-        # 74814: clamp round the hoop, arm to the side frame and the body rail
-        br = Asm(f"int_roll_bar_bracket_{sn}", f"Roll bar bracket, {nm}", G, parent=rb, out=(-0.6, 0, 0.3), info={"Fixing": "clamps the hoop to the body side"})
-        ring = lib.ring("b", (X_RB, sy * Y_RB, Z_RBB - 0.030), (X_RB, sy * Y_RB, Z_RBB + 0.026), R_RB + 0.0048, R_RB + 0.0003, seg=28, mat=BLK)
-        y0, y1 = sorted((sy * (Y_RB + 0.0040), sy * (Y_RBS + 0.0205)))
-        arm = [lib.box("b", X_RB + 0.0262, X_RB + 0.0300, y0, y1, Z_RBB - 0.030, Z_RBB + 0.026, mat=BLK, bevel=0.0008)]     # behind the door post
-        sock = lib.ring("b", (X_RB + 0.0295, sy * Y_RBS, Z_RBB), (X_RB + 0.070, sy * Y_RBS, Z_RBB), R_RBF + 0.0040, R_RBF + 0.0003, seg=24, mat=BLK)
-        lib.join(f"roll_bracket_{sn}", [ring, sock] + arm, asm=br)
-        _heads(f"roll_bracket_{sn}_bolts", [(X_RB + 0.0300, sy * (Y_RB + 0.062), Z_RBB + dz) for dz in (-0.014, 0.012)], axis=(1, 0, 0), r=0.0070, h=0.006, hexa=True, asm=br)
+        fb = []
+        tube = lib.tube("s", [(X_RB + 0.044, y, Z_RBB), (X_RBF, y, Z_RBB), (X_RBF, y, Z_WB + 0.0040)], R_RB, seg=32, fillet=RB_BEND, fillet_n=18, mat=BLK)
+        lib.join(f"roll_stay_{sn}", [tube] + _foot(X_RBF, y, False, fb), asm=st)
+        _foot_bolts(f"roll_stay_{sn}_bolts", fb, st)
+        x0, x1 = 2.222, 2.508                                # 74301A: on the inboard side of the side tube
+        pad = _u_pad("p", [(x0 + (x1 - x0) * k / 6, y, Z_RBB) for k in range(7)], (0, -sy, 0))
+        lib.join(f"roll_stay_{sn}_pad", [pad, _heads("p", [(x, y - sy * 0.0372, Z_RBB) for x in (2.296, 2.434)], axis=(0, -sy, 0), r=0.0052, h=0.0020)], asm=st)
+
+        # 74814: two pressed halves clamped round the hoop, flanges ahead of it, ears round the front end of the side tube
+        br = Asm(f"int_roll_bar_bracket_{sn}", f"Roll bar bracket, {nm}", G, parent=rb, out=(-0.6, 0, 0.3), info={"Fixing": "joins the side frame to the hoop"})
+        ro, ri = R_RB + 0.0036, R_RB + 0.0002
+        zb0, zb1 = Z_RBB - 0.0660, Z_RBB + 0.0400
+        obs = [lib.ring("b", (X_RB, y, zb0), (X_RB, y, zb1), ro, ri, seg=36, mat=BLK),
+               lib.ring("b", (X_RB + 0.0300, y, Z_RBB), (X_RB + 0.1150, y, Z_RBB), ro, ri, seg=36, mat=BLK)]
+        for k in (-1, 1):
+            u0, u1 = sorted((y + k * 0.0004, y + k * 0.0036))
+            obs.append(lib.prism("b", lib.fillet2d([(X_RB - 0.0720, zb0, 0.011), (X_RB - 0.0275, zb0, 0), (X_RB - 0.0275, zb1, 0), (X_RB - 0.0720, zb1, 0.011)], n=5), "XZ", u0, u1, mat=BLK, bevel=0.0008))
+        obs.append(lib.prism("b", lib.fillet2d([(X_RB + 0.0280, zb0 + 0.004, 0), (X_RB + 0.0420, Z_RBB - 0.040, 0.012), (X_RB + 0.0800, Z_RBB - 0.0285, 0), (X_RB + 0.0280, Z_RBB - 0.0285, 0)], n=5), "XZ",
+                             y - 0.0036, y + 0.0036, mat=BLK, bevel=0.0008))
+        lib.join(f"roll_bracket_{sn}", obs, asm=br)
+        bl = []
+        for k in (-1, 1):                                    # bolt heads inboard, nuts outboard
+            bl.append(_heads("b", [(X_RB - 0.0520, y + k * 0.0036, Z_RBB + dz) for dz in (-0.0400, 0.0070)], axis=(0, k, 0), r=0.0092, h=0.0062, hexa=True))
+            bl.append(_heads("b", [(X_RB + 0.0800, y + k * (ro - 0.0010), Z_RBB)], axis=(0, k, 0), r=0.0098, h=0.0066, hexa=True))
+        lib.join(f"roll_bracket_{sn}_bolts", bl, asm=br)
 
 
 # ----------------------------------------------------------------------------------------
@@ -1645,52 +1702,74 @@ def _belts():
 # folding jump seats over the rear wheel boxes
 # ----------------------------------------------------------------------------------------
 def _jump_seats():
-    x0, x1 = 1.992, 2.872                                   # 900 mm on the drawing
+    """7151 (70020, 70021-70024, bumper 71844): the short seat that US cars with the factory roll bar had, between its legs. Until early
+    1978 it had no folding leg: two rubber bumpers under the pan rest on the wheel box. Shape: photos of three owners' seats and a 1975
+    car (Land Cruiser Heritage Museum); size: scaled from the two floor bolts and the distance between the legs, about +-2 cm.
+    Left out: the strap 71609 that holds the seat folded."""
+    x0, x1 = 2.048, 2.680
     xc, W = (x0 + x1) / 2, x1 - x0
-    zp = 0.9200                                             # underside of the pan
-    yi, yo = 0.268, 0.700                                   # 530 mm between the two cushions
+    zp = 0.9300                                             # underside of the pan
+    yi, yo = 0.262, 0.690
     ym, D = (yi + yo) / 2, yo - yi
+    xps, xfs = (2.108, 2.620), (2.134, 2.587)               # posts of the backrest, bolts of their feet
     for sy, sn, nm in ((-1, "L", "left"), (1, "R", "right")):
         js = Asm(f"int_jump_seat_{sn}", f"Jump seat, {nm}", G, out=(0, -sy * 0.7, 0.6), info={
-            "Type": "folding, facing inward", "Location": "over the rear wheel box", "Trim": "black vinyl"})
+            "Type": "short type, for cars with the roll bar", "Location": "over the rear wheel box", "Trim": "black vinyl"})
         k = f"jump_{sn}"
-        fr = Asm(f"int_jump_seat_{sn}_frame", "Jump seat pan", G, parent=js, out=(0, 0, -0.5), info={"Construction": "pressed steel pan, hinged on the body side"})
-        pan = [lib.prism("f", [(x, sy * y) for x, y in lib.rect2d(x0 + 0.012, x1 - 0.012, yi + 0.012, yo - 0.010, 0.045)], "XY", zp, zp + 0.0030, mat=BLK, bevel=0.0)]
-        ol = [(x, sy * y) for x, y in lib.rect2d(x0 + 0.010, x1 - 0.010, yi + 0.010, yo - 0.008, 0.046)]
-        pan.append(lib.prism("f", ol, "XY", zp - 0.0060, zp + 0.0120, holes=[_grow2d(ol, -0.0025)], mat=BLK, bevel=0.0006))
-        for i in range(5):
-            x = x0 + 0.16 + i * (W - 0.32) / 4
-            pan.append(lib.prism("f", [(u, sy * v) for u, v in lib.rect2d(x - 0.014, x + 0.014, yi + 0.07, yo - 0.07, 0.0135)], "XY", zp - 0.0040, zp + 0.0005, mat=BLK, bevel=0.0018))
+        fr = Asm(f"int_jump_seat_{sn}_frame", "Jump seat pan", G, parent=js, out=(0, 0, -0.5), info={
+            "Construction": "pressed steel pan, folds up on two posts", "Rests On": "two rubber bumpers on the wheel box"})
+        def ol(g, rf, rb):                                  # outline of the pan: large round corners in front, square ones at the hinge
+            q = lib.fillet2d([(x0 + g, yi + g, rf), (x1 - g, yi + g, rf), (x1 - g, yo - g * 0.8, rb), (x0 + g, yo - g * 0.8, rb)], n=8)
+            return [(x, sy * y) for x, y in q]
+        pan = [lib.prism("f", ol(0.012, 0.094, 0.010), "XY", zp, zp + 0.0030, mat=BLK, bevel=0.0)]
+        pan.append(lib.prism("f", ol(0.005, 0.100, 0.012), "XY", zp - 0.0050, zp + 0.0070, holes=[ol(0.042, 0.064, 0.006)], mat="int_vinyl", bevel=0.0016))      # the cover, folded over the rim
+        for dx in (-0.107, 0.107):                          # two long pressings
+            pan.append(lib.prism("f", [(u, sy * v) for u, v in lib.rect2d(xc + dx - 0.028, xc + dx + 0.028, yi + 0.062, yo - 0.052, 0.0275, 8)], "XY", zp - 0.0034, zp + 0.0005, mat=BLK, bevel=0.0024))
+        g = 0.024
+        scr = [(xc + dx, yi + g) for dx in (-0.19, -0.095, 0.0, 0.095, 0.19)] + [(xc + dx, yo - g * 0.8) for dx in (-0.25, -0.125, 0.0, 0.125, 0.25)]
+        scr += [(x, y) for x in (x0 + g, x1 - g) for y in (yi + 0.130, yi + 0.235, yi + 0.340)]
+        pan.append(_heads("f", [(x, sy * y, zp - 0.0050) for x, y in scr], axis=(0, 0, -1), r=0.0048, h=0.0020))
+        pan.append(lib.lathe("f", [(0.0, 0.0), (0.0095, 0.0), (0.0095, 0.0015), (0.0040, 0.0020), (0.0040, 0.0070), (0.0062, 0.0080), (0.0062, 0.0100), (0.0, 0.0105)], origin=(xc, sy * (yi + 0.066), zp),
+                             axis=(0, 0, -1), seg=20, mat="zinc"))                                    # stud of the strap
         lib.join(k + "_pan", pan, asm=fr)
+        bp = []
+        for x in (x0 + 0.075, x1 - 0.075):
+            o = (x, sy * 0.582, Z_WB + 0.0004)
+            hb = zp - Z_WB - 0.0004
+            bp.append(lib.lathe("r", [(0.0, 0.0), (0.0130, 0.0), (0.0165, 0.0030), (0.0175, hb - 0.006), (0.0175, hb - 0.0045), (0.0, hb - 0.0045)], origin=o, axis=(0, 0, 1), seg=28, mat="rubber"))
+            bp.append(lib.box("r", x - 0.024, x + 0.024, *sorted((sy * 0.558, sy * 0.606)), zp - 0.0046, zp + 0.0004, mat=BLK, bevel=0.0010))
+        lib.join(k + "_bumpers", bp, asm=fr)
+
+        H, tl = 0.290, math.radians(5.0)
+        zb = 1.130                                          # lower edge of the backrest
+        up, n_ = Vector((0, sy * math.sin(tl), math.cos(tl))), Vector((0, -sy * math.cos(tl), math.sin(tl)))
         hg = []
-        for x in (x0 + 0.060, x1 - 0.060):                  # hinge arms: foot on the wheel box, pivot of the pan, up to the backrest and the body rail
-            hg.append(lib.prism("g", [(sy * y, z) for y, z in lib.fillet2d([(0.640, 0.9055), (0.7220, 0.9055), (0.7220, 1.205), (0.7080, 1.205), (0.7060, 0.938), (0.6955, 0.926), (0.6955, 0.9135),
-                                                                            (0.640, 0.9125)], 0.003, 3)], "YZ", x - 0.002, x + 0.002, mat=BLK, bevel=0.0008))
-            hg.append(lib.box("g", x - 0.018, x + 0.018, *sorted((sy * 0.645, sy * 0.722)), 0.9042, 0.9068, mat=BLK, bevel=0.0006))
-            hg.append(lib.box("g", x - 0.014, x + 0.014, *sorted((sy * 0.7195, sy * 0.7840)), 1.1256, 1.1286, mat=BLK, bevel=0.0006))
+        yp = 0.7112                                         # posts: foot on the wheel box, pivot of the pan, stay to the body rail, backrest
+        for x, xf in zip(xps, xfs):
+            e = 1 if xf > x else -1
+            foot = sorted((x - e * 0.013, xf + e * 0.020))
+            hg.append(lib.prism("g", lib.rect2d(*foot, *sorted((sy * 0.7060, sy * 0.7560)), 0.008), "XY", Z_WB + 0.0004, Z_WB + 0.0042, mat=BLK, bevel=0.0008))
+            hg.append(_heads("g", [(xf, sy * 0.7360, Z_WB + 0.0042)], r=0.0085, h=0.0058, hexa=True))
+            top = Vector((x, sy * yp, zb)) + up * (H - 0.055)
+            hg.append(_sweep("g", [(x, sy * yp, Z_WB + 0.0030), (x, sy * yp, zb - 0.004), top], 0.026, 0.0076, wdir=(1, 0, 0), mat=BLK, bevel=0.0012))
+            hg.append(lib.box("g", x - 0.013, x + 0.013, *sorted((sy * (yp + 0.002), sy * 0.7840)), 1.1256, 1.1286, mat=BLK, bevel=0.0006))
+            for u in (-1, 1):                               # ears of the pan on both sides of the post
+                hg.append(lib.prism("g", [(sy * y, z) for y, z in lib.fillet2d([(0.640, zp - 0.0064, 0), (0.7200, zp - 0.0064, 0.010), (0.7200, 1.0120, 0.010), (0.6960, 1.0120, 0.006), (0.6930, zp - 0.0010, 0.004),
+                                                                                (0.640, zp - 0.0010, 0)], n=4)], "YZ", *sorted((x + u * 0.0136, x + u * 0.0166)), mat=BLK, bevel=0.0006))
+                hg.append(_heads("g", [(x + u * 0.0164, sy * 0.7080, 0.9990)], axis=(u, 0, 0), r=0.0080, h=0.0050, hexa=True))
         lib.join(k + "_hinges", hg, asm=fr)
 
-        lg = Asm(f"int_jump_seat_{sn}_leg", "Folding leg", G, parent=js, out=(0, -sy * 0.3, -1), info={"Construction": "bent tube, folds under the pan"})
-        zl = Z_MAT_R + 0.0045 + 0.0135
-        yt, yl = sy * 0.318, sy * 0.292
-        xa, xb = x0 + 0.215, x1 - 0.215
-        leg = lib.tube("l", [(xa, yt, zp - 0.0070), (xa + 0.012, yl, zl), (xb - 0.012, yl, zl), (xb, yt, zp - 0.0070)], 0.0105, seg=16, fillet=0.055, fillet_n=8, mat="int_grey_tube")
-        lug = [lib.box("l", x - 0.016, x + 0.016, yt - 0.013, yt + 0.013, zp - 0.0190, zp - 0.0062, mat=BLK, bevel=0.002) for x in (xa, xb)]
-        slv = [lib.cyl("l", (x, yl, zl), (x + 0.030, yl, zl), 0.0130, seg=16, edge=0.002, mat="rubber") for x in (xa + 0.085, xb - 0.115)]
-        lib.join(k + "_leg", [leg] + lug + slv, asm=lg)
-
-        cu = Asm(f"int_jump_seat_{sn}_cushion", "Jump seat cushion", G, parent=js, out=(0, 0, 1), info={"Trim": "pleated vinyl"})
+        cu = Asm(f"int_jump_seat_{sn}_cushion", "Jump seat cushion", G, parent=js, out=(0, 0, 1), info={"Trim": "smooth black vinyl"})
         # pad frame: local x = from the body side towards the middle of the car, y along the car
-        Mc = _frame((xc, sy * ym, zp + 0.0034), (0, -sy, 0), (0, 0, 1))
-        _seat_pad(k + "_cushion_pad", D, W, 0.078, 0.030, Mc, 5, 0.170, D - 0.075, crown=0.010, rc=0.055, asm=cu)
+        T = 0.082
+        Mc = _frame((xc, sy * ym, zp + 0.0074), (0, -sy, 0), (0, 0, 1))
+        _seat_pad(k + "_cushion_pad", D, W, T, 0.015, Mc, 0, 0.170, 0.1, crown=0.012, rc=0.105, rc_back=0.022, welt=T - 0.0095, asm=cu)
 
-        bk = Asm(f"int_jump_seat_{sn}_back", "Jump seat backrest", G, parent=js, out=(0, -sy, 0.3), info={"Trim": "pleated vinyl"})
-        H = 0.310
-        tl = math.radians(5.0)
-        up, n_ = Vector((0, sy * math.sin(tl), math.cos(tl))), Vector((0, -sy * math.cos(tl), math.sin(tl)))
-        Mb = _frame(Vector((xc, sy * 0.7020, 1.172)) + up * (H / 2), up, n_)
-        _seat_pad(k + "_back_pad", H, W - 0.030, 0.062, 0.026, Mb, 5, 0.170, H - 0.060, crown=0.006, rc=0.050, asm=bk)
-        sh = _T(lib.prism("b", lib.rect2d(-H / 2 + 0.008, H / 2 - 0.008, -(W - 0.046) / 2, (W - 0.046) / 2, 0.045), "XY", -0.0035, -0.0003, mat=BLK, bevel=0.001), Mb)
+        bk = Asm(f"int_jump_seat_{sn}_back", "Jump seat backrest", G, parent=js, out=(0, -sy, 0.3), info={"Trim": "smooth black vinyl"})
+        Mb = _frame(Vector((xc, sy * 0.7020, zb)) + up * (H / 2), up, n_)
+        Wb = W - 0.020
+        _seat_pad(k + "_back_pad", H, Wb, 0.054, 0.014, Mb, 0, 0.170, 0.1, crown=0.008, rc=0.060, rc_back=0.040, welt=0.054 - 0.0085, asm=bk)
+        sh = _T(lib.prism("b", lib.rect2d(-H / 2 + 0.008, H / 2 - 0.008, -Wb / 2 + 0.008, Wb / 2 - 0.008, 0.045), "XY", -0.0035, -0.0003, mat=BLK, bevel=0.001), Mb)
         lib.join(k + "_back_shell", [sh], asm=bk)
 
 

@@ -253,5 +253,5 @@ Z_ROOF = 1.950                 # [D] 1950; highest over the B-post, the crown fa
 #   the cab under the passenger seat; filler neck goes out through the right body side at
 #   (1.62, 0.78, 0.98): chassis.py is NOT updated yet, the lid in the body side is at (1.888, 0.825, 0.978)
 # rear wheel boxes inside the tub (body.py): X 1.86..2.71, 0.50 < |Y| < 0.82, top at Z 0.90
-# roll bar hoop (interior.py) at X 1.62; folding jump seats on the wheel boxes
+# roll bar hoop (interior.py) at X 2.02 on the wheel boxes; short jump seats between its legs
 # roof lining at Z = 1.90

@@ -1042,12 +1042,12 @@ def _fuel_tank():
                                       (xn, H.y, 1.0045), (xn, H.y, nz + 0.003)], 0.0082, seg=14, fillet=0.016, mat="rubber_hose", asm=fl)
     sp = Asm("fuel_vapor_separator", "Fuel vapour separator", "chassis", parent=ft, out=(0.3, 0.6, 1),
              info={"Location": "Right-hand body side, behind the filler neck", "Connects": "Three vents of the tank"})
-    sx0, sx1, yc, z0, z1 = 1.942, 2.020, 0.786, 0.942, 1.036      # between the wheel box and the side stay of the roll bar
-    body = lib.prism("s", lib.fillet2d([(sx0, z0), (sx1, z0), (sx1, z1 - 0.014), (sx1 - 0.030, z1 - 0.014), (sx1 - 0.038, z1), (sx0, z1)], 0.006, 4), "XZ",
+    sx0, sx1, yc, z0, z1 = 1.933, 1.999, 0.786, 0.954, 1.048      # over the front of the wheel box, ahead of the leg of the roll bar
+    body = lib.prism("s", lib.fillet2d([(sx0, z0), (sx1, z0), (sx1, z1 - 0.014), (sx1 - 0.026, z1 - 0.014), (sx1 - 0.034, z1), (sx0, z1)], 0.006, 4), "XZ",
                      yc - 0.016, yc + 0.016, mat="ch_tank", bevel=0.005, bevel_seg=3)
     obs = [body]
     for k in range(3):
-        x = sx0 + 0.014 + 0.025 * k
+        x = sx0 + 0.011 + 0.0215 * k
         obs.append(lib.box("b", x - 0.0045, x + 0.0045, yc - 0.0195, yc - 0.014, z0 + 0.012, z1 - 0.024, mat="ch_tank", bevel=0.0022))
         obs.append(lib.cyl("n", (x, yc, z0 + 0.002), (x, yc, z0 - 0.013), 0.0034, seg=12, mat="ch_tank"))
     obs.append(lib.cyl("n", (sx0 + 0.016, yc, z1 - 0.002), (sx0 + 0.016, yc, z1 + 0.014), 0.0034, seg=12, mat="ch_tank"))
@@ -1056,10 +1056,10 @@ def _fuel_tank():
     lib.join("vapor_separator", obs, asm=sp)
     hs = []
     for k in range(3):
-        e, x = Vector(ends[k]), sx0 + 0.014 + 0.025 * (2 - k)      # the outermost hose turns off first
+        e, x = Vector(ends[k]), sx0 + 0.011 + 0.0215 * (2 - k)      # the outermost hose turns off first
         y = 0.655 + 0.013 * k
-        hs.append(lib.tube("h", [e + Vector((-0.012, 0, -0.003)), e, (1.682, y - 0.030, 0.960), (1.735, y, 1.030), (x, y, 1.030), (x, 0.736, 1.030),
-                                 (x, 0.736, 0.918), (x, yc, 0.918), (x, yc, z0 - 0.002)], 0.0054, seg=12, fillet=0.014, mat="rubber_hose"))
+        hs.append(lib.tube("h", [e + Vector((-0.012, 0, -0.003)), e, (1.682, y - 0.030, 0.960), (1.735, y, 1.030), (x, y, 1.030), (x, 0.760, 1.030),
+                                 (x, 0.760, 0.932), (x, yc, 0.932), (x, yc, z0 - 0.002)], 0.0054, seg=12, fillet=0.014, mat="rubber_hose"))
     # from the top of the separator down behind it, into the grommet where the pipe to the engine bay starts
     hs.append(lib.tube("h", [(sx0 + 0.016, yc, z1 + 0.003), (sx0 + 0.016, yc, z1 + 0.023), (2.046, 0.803, z1 + 0.020), (2.046, 0.803, 0.912)],
                        0.0054, seg=12, fillet=0.012, mat="rubber_hose"))

@@ -73,6 +73,8 @@ NOTES = {     # what is not certain is said on the page
     "bumper_rear": "The four bolts and the strip follow the catalog figure. The sizes are measured from photos of a 1978 truck, so they are approximate.",
     "body_bonnet_rests": "Shape and position follow photos of 1975 and 1978 trucks and one posted by an owner. The catalog number is not confirmed, and the sizes are approximate.",
     "body_roof_bolts": "The count and sizes are from the catalog. The spacing is approximate.",
+    "int_roll_bar": "The sizes follow an owner's measurements of a 1977 truck, the shape follows the catalog figure. The exact position is approximate.",
+    "int_jump_seat": "This is the short seat that came with the factory roll bar. The shape follows photos from owners, and the sizes are approximate.",
     "body_hardtop_bolts": "The count and size are from the catalog. The spacing is approximate.",
 }
 
@@ -88,14 +90,16 @@ CODES = {
     "body_hardtop_packing": "61539", "body_hardtop_spacer": "65839", "chassis_engine_cover": "51441, 51405", "body_hardtop_bolts": "91665-40625", "body_dome_lamp": "81240", "body_rear_door": "67005",
     "body_spare_carrier": "51900", "int_dash": "55301", "int_dash_pad": "55404", "int_dash_pad_lower": "55492, 55493, 55494", "int_radio_cover": "55453", "int_glovebox": "55510",
     "int_dash_warning_lamp": "81850", "int_dash_heater_lamp": "81930", "int_heater": "87150", "int_tunnel": "58260", "int_mat_F": "58511", "int_mat_R": "58551",
-    "int_roll_bar": "74820", "int_jack": "09110", "int_horn_switches": "45129, 45131, 45189", "ax_rear_diff_cover": "42109", "ax_rear_diff_cover_gasket": "42183",
+    "int_roll_bar": "74820", "int_roll_bar_pad": "74820A", "int_roll_bar_bracket": "74814", "int_jump_seat": "70020",
+    **{f"int_jump_seat_{s}_{k}": c for s in "LR" for k, c in (("cushion", "70021, 70023"), ("back", "70022, 70024"))},
+    "int_jack": "09110", "int_horn_switches": "45129, 45131, 45189", "ax_rear_diff_cover": "42109", "ax_rear_diff_cover_gasket": "42183",
     "fuel_tank_sender": "83320-60050",       # not in figs. 77-51 and 83-01: a Toyota dealer lists it for the 1977 FJ40LV-KCJA (toyotapartsdeal.com)
 }
 
 
 SIDES = {     # right, left
     "body_wing": ("53801", "53802"), "body_wing_panel": ("53303", "53304"), "body_lamps_F": ("81510", "81520"), "body_lamps_R": ("81550", "81560"), "body_marker_R": ("81750", "81760"),
-    "body_door": ("67001", "67002"), "body_door_trim": ("67601", "67602"), "body_door_seal": ("67861", "67862"), "body_hardtop": ("61510", "61520"), "int_sun_visor": ("74310", "74320"), "chassis_engine_side_cover": ("51443", "51444"),
+    "body_door": ("67001", "67002"), "body_door_trim": ("67601", "67602"), "body_door_seal": ("67861", "67862"), "body_hardtop": ("61510", "61520"), "int_sun_visor": ("74310", "74320"), "int_roll_bar_stay": ("74301", "74303"), "chassis_engine_side_cover": ("51443", "51444"),
 }
 
 
@@ -149,7 +153,7 @@ STEPS = [      # the page's own order: (part, the part whose step it joins); a l
     ("anc_emission", "anc_battery"), ("ax_spring_FR", "ax_spring_FL"), ("ax_front_axle", "ax_spring_FL"), ("ax_spring_RL", "ax_rear_axle"), ("ax_spring_RR", "ax_rear_axle"),      # an axle has no hold without its springs
     ("trn_transfer", "trn_gearbox"),      # the transfer case is bolted to the transmission: alone it would hang in the air (web_float.py)
 ]
-ORDER = {"anc_cooling_hoses": -1, "int_mat_F": 1, "trn_transfer": -1}      # inside a step: -1 leaves first (hoses off, then the radiator), 1 leaves last (the pedals stand on the mat)
+ORDER = {"anc_cooling_hoses": -1, "int_mat_F": 1, "int_mat_R": 1, "trn_transfer": -1}      # inside a step: -1 leaves first (hoses off, then the radiator), 1 leaves last (the pedals stand on the mat, the jump seats hang over it)
 STANDS = ("wheel_FL", ((0.72, -0.335), (0.72, 0.335), (1.56, -0.335), (1.56, 0.335)))      # from this step on the frame rests on axle stands, as in the video
 
 def _both(d):      # the same on the right-hand side
