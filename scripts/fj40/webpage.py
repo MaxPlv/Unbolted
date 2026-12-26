@@ -1,16 +1,20 @@
-"""What the interactive page says about the FJ40: American names and Toyota catalogue codes. Plain data, no bpy.
+"""What the interactive page says about the FJ40: American names and Toyota part numbers. Plain data, no bpy.
 
-CODES: five-digit codes read from the figures of Toyota's parts catalogue for the FJ40LV-KCJA (US, 1977-78); only those that were
-actually seen in a figure (research/fj40_audit*.md). A right-hand part has the odd code, its left-hand twin the next even one
-(53801 right fender, 53802 left): SIDES. SAME and WORDS are what owners type into the search box instead of the names on the page."""
+NUMBERS: full part numbers from the parts lists of a US Toyota dealer (toyotapartsdeal.com), kept to what fits a US hardtop FJ40 with the 2F engine and
+the four-speed, built Sep 1976 - Aug 1977. The whole list is research/fj40_parts_catalog.csv, how it was matched is in research/fj40_audit.md. Where the
+list has two numbers and nothing to tell them apart, both stand with "or"; where the part changed during 1977, both stand with the month. Numbers listed
+without a model that belong to the FJ55 wagon, and parts sold by the metre, are left out.
+CODES, SIDES: five-digit codes read from the figures of Toyota's parts catalogue for the FJ40LV-KCJA (research/fj40_audit*.md): shown where there is no full
+number, and always found by the search. A right-hand part has the odd code, its left-hand twin the next even one (53801 right fender, 53802 left).
+SAME and WORDS are what owners type into the search box instead of the names on the page."""
 import re
 
 PAGE = dict(      # the page's own words (web/page/index.html, scripts/web_site.py)
     title="Toyota Land Cruiser FJ40 in 3D, part by part", desc="Rotate a 1977 Toyota Land Cruiser FJ40 in 3D, take it apart in {steps} steps, and click any of {parts} parts to see what it is.",
-    aria="a Land Cruiser FJ40", h1="Land Cruiser FJ40, part by part", sub="1977, US market, 2F engine", full="Toyota Land Cruiser FJ40", short="FJ40", codes="Toyota code", example="the 1977 US truck had six bolts here",
+    aria="a Land Cruiser FJ40", h1="Land Cruiser FJ40, part by part", sub="1977, US market, 2F engine", full="Toyota Land Cruiser FJ40", short="FJ40", codes="part number", example="the 1977 US truck had six bolts here",
     told='<a href="https://forum.ih8mud.com/threads/1976-78-fj40-taken-apart-in-3d-what-did-i-get-wrong.1387414/" target="_blank" rel="noopener">in the IH8MUD thread</a> or <a href="https://youtu.be/hvc776yx-Ys" target="_blank" rel="noopener">under the video</a>',
     video="https://youtu.be/hvc776yx-Ys", maker="Toyota", cover="cover.jpg", cover_alt="A light blue FJ40 with its parts laid out on the floor around it",
-    js=dict(code="Toyota code", shop="https://www.ebay.com/sch/i.html?_nkw=", shopwords="Toyota Land Cruiser FJ40"),
+    js=dict(code="Part number", shop="https://www.ebay.com/sch/i.html?_nkw=", shopwords="Toyota Land Cruiser FJ40", brand="Toyota", byNumber=True, source="Part numbers are from a US dealer's list for the 1977 FJ40. Check yours before ordering."),
 )
 
 TERMS = [      # British names of the model -> what American owners say; order matters
@@ -63,7 +67,7 @@ INFO = {      # added to what the model says, or put right after the owners' rem
 LABELS = {"trn_tc_case": "Transfer case housing"}
 
 NOTES = {     # what is not certain is said on the page
-    "body_lamp_cap": "The shape follows photos of the part posted by an owner. It was not found in the parts catalog, so the sizes are approximate.",
+    "body_lamp_cap": "The shape follows photos of the part posted by an owner, and the sizes are approximate.",
     "body_roof_rail": "The shape follows photos of the part. Its own catalog number was not found, so the sizes are approximate.",
     "body_roof_rail_cover": "The shape follows photos of the part from a 1969 FJ40. Its own catalog number was not found, so the sizes are approximate.",
     "body_hardtop_packing": "One piece on this body. The separate rear corner rubbers (64834, 64835) belong to the version with a lift gate.",
@@ -71,16 +75,92 @@ NOTES = {     # what is not certain is said on the page
     "chassis_engine_side_cover": "The outline follows the catalog figure. The exact size and the tabs on the frame are approximate.",
     "body_splash_guard": "Outline and five screws follow the catalog figure. The exact size is approximate.",
     "bumper_rear": "The four bolts and the strip follow the catalog figure. The sizes are measured from photos of a 1978 truck, so they are approximate.",
-    "body_bonnet_rests": "Shape and position follow photos of 1975 and 1978 trucks and one posted by an owner. The catalog number is not confirmed, and the sizes are approximate.",
+    "body_bonnet_rests": "Shape and position follow photos of 1975 and 1978 trucks and one posted by an owner. The sizes are approximate.",
     "body_roof_bolts": "The count and sizes are from the catalog. The spacing is approximate.",
     "int_roll_bar": "The sizes follow an owner's measurements of a 1977 truck, the shape follows the catalog figure. The exact position is approximate.",
     "int_jump_seat": "This is the short seat that came with the factory roll bar. The shape follows photos from owners, and the sizes are approximate.",
     "body_hardtop_bolts": "The count and size are from the catalog. The spacing is approximate.",
+    "eng_fan": "The parts list also has a 7-blade fan for the US truck, 16361-61010, and gives no dates.",
+    "anc_fan_shroud": "The parts list has three shrouds for the US truck and gives no dates. This is the one for the larger fan.",
+    **{f"ax_ubolts_{w}": "The parts list has U-bolts in several lengths, so only the number of the plate is given." for w in ("FL", "FR", "RL", "RR")},
 }
 
 
 def note(key):
-    return NOTES.get(re.sub(r"_(L|R)$", "", key), "")
+    text = NOTES.get(key) or NOTES.get(re.sub(r"_(L|R)$", "", key), "")
+    return " ".join(filter(None, (text, " or " in code(key) and "The parts list has two numbers for it and does not say which years they fit.")))
+
+
+_WHEELS = ("FL", "FR", "RL", "RR", "spare")
+NUMBERS = {
+    # body
+    "body_bonnet": "53301-90311", "body_bonnet_hinges": "53410-90300", "body_bonnet_latches": "53304-60020 (fastener), 53506-90300 (catch)", "body_bonnet_prop": "53403-90300", "body_bonnet_rests": "53334-90303 (block), 53337-90301 (cushion)",
+    "body_door_R": "67001-90313", "body_door_L": "67002-90313", "body_door_check": "68980-90300", "body_door_glass": "68111-90304", "body_door_handle_R": "69210-90300", "body_door_handle_L": "69220-90300",
+    "body_door_hinges_R": "68710-60012", "body_door_hinges_L": "68720-60012", "body_door_seal_R": "68108-90301", "body_door_seal_L": "68109-90301", "body_door_trim_R": "67610-90302", "body_door_trim_L": "67620-90302",
+    "body_mirror_R": "87901-90303 (mirror), 87902-90301 (arm)", "body_mirror_L": "87901-90303 (mirror), 87905-90301 (arm)", "body_spare_carrier": "51900-90300 or 51900-90302",
+    "body_rear_door_R": "64901-90313", "body_rear_door_L": "64902-90303", "body_rear_door_glass": "68131-90304", "body_rear_door_hinges_R": "68905-60030 (upper), 68095-60020 (lower)", "body_rear_door_hinges_L": "68906-60020 (upper), 68095-60020 (lower)",
+    "body_rear_door_latch_L": "69709-60011 (lever), 69764-90301 (upper rod), 69765-90301 (lower rod)", "body_rear_door_latch_R": "69310-60031", "body_rear_door_handle": "69201-90901",
+    "body_plate_lamp": "81270-60090 (light), 75102-90303 (bracket)", "body_roof": "63100-90305 or 63100-90311", "body_roof_packing": "63168-60011", "body_hardtop_R": "61501-90316", "body_hardtop_L": "61502-90317",
+    "body_corner_glass_R": "62712-90301", "body_corner_glass_L": "62713-90301", "body_side_window": "62711-90304 (side glass), 62714-90301 (rear pane)", "body_hardtop_packing": "61534-60011", "body_hardtop_spacer": "65839-90300", "body_dome_lamp": "81240-90300",
+    "body_windscreen": "56301-90319 or 56301-90339", "body_windscreen_glass": "56111-90303", "body_windscreen_hinges": "56306-90301 (right), 56307-90301 (left)", "body_windscreen_base_seal": "56211-90300", "body_windscreen_top_seal": "63161-60011",
+    "body_wiper_cover": "85291-90300 or 85291-90301", "body_wipers": "85190-90303 (arm), 85220-90304 (blade)", "body_wing_R": "53810-90317", "body_wing_L": "53820-90343", "body_wing_panel_R": "53303-90302", "body_wing_panel_L": "53304-90302",
+    "body_lamps_F_R": "81510-60230 (to 01/1977), 81510-69035 (from 01/1977)", "body_lamps_F_L": "81520-60100 (to 01/1977), 81520-69035 (from 01/1977)", "body_badge": "75343-90300", "body_badge_rear": "75450-60011 (TOYOTA), 75453-60012 (4 WHEEL DRIVE)", "body_bib": "53106-90303", "body_bezel": "53111-60010", "body_grille": "53011-90302",
+    "body_headlamp": "81110-60081", "body_fuel_lid": "61802-90300", "body_lamps_R_R": "81550-60191", "body_lamps_R_L": "81560-60111", "body_lamp_cap_R": "75136-60010", "body_lamp_cap_L": "75138-60010",
+    "body_marker_R_R": "81750-60030", "body_marker_R_L": "81760-60020", "body_reflectors": "81910-69025", "body_tub": "55701-90074 or 55701-90340 (cowl panel)",
+    # wheels, frame, fuel tank
+    **{f"wheel_{w}": "42601-60071" for w in _WHEELS}, **{f"wheel_{w}_nuts": "90942-01007" for w in _WHEELS}, **{f"wheel_{w}_cap": "42621-60020" if w[0] == "F" else "42621-60010" for w in _WHEELS},      # the front cap goes with the locking hub
+    "bumper_rear": "52152-60011 (right), 52153-60011 (left)", "bumper_front": "52111-60030", "chassis": "51001-60046 (to 04/1977), 51001-60047 (from 04/1977)", "chassis_body_mounts": "52204-35010, 52202-30010, 52022-60010, 52023-60010, 52209-60010",
+    "chassis_bump_stops": "48304-60010 (rear, front left), 48304-60020 (front right)", "chassis_engine_cover": "51408-60013 (cover), 51405-60012 (hole plate)", "chassis_engine_side_cover_R": "51453-60011", "chassis_engine_side_cover_L": "51454-60012",
+    "chassis_skid_plate": "51495-60030", "chassis_tow_hooks": "51961-60010", "fuel_tank": "77100-60043", "fuel_tank_filler": "77201-60090 (pipe, to 01/1977), 77201-60091 (from 01/1977), 77217-60014 (hose), 77310-60051 (cap)", "fuel_tank_sender": "83320-60050", "fuel_vapor_separator": "77193-60012",
+    # interior
+    "int_belt_FL": "71801-90307", "int_belt_FR": "71801-90307", "int_belt_FL_buckle": "71802-90306", "int_belt_FR_buckle": "71802-90305", "int_sun_visor_R": "74310-90301", "int_sun_visor_L": "74320-90301", "int_mirror": "87810-60050 or 87810-90300",
+    **{f"int_seat_{s}_cushion": "71410-90071 (to 03/1977), 71410-90073" for s in ("FL", "FR")}, "int_seat_FR_back": "71430-90074 (to 03/1977), 71430-90076", "int_seat_FL_back": "71440-90336 (to 03/1977), 71440-90338",
+    "int_seat_FR_base": "71104-90321 (rear), 71131-90321 (outer)", "int_seat_FL_base": "71102-90321 (rear), 71134-90321 (outer)", "int_seat_FR_sliders": "72110-90325 (outer), 72130-90325 (inner)", "int_seat_FL_sliders": "72120-90325 (outer), 72140-90325 (inner)",
+    "int_jump_seat": "71700-90075 or 71700-90078", **{f"int_jump_seat_{s}_{k}": c for s in "LR" for k, c in (("cushion", "71075-90345 (cover)"), ("back", "71077-90345 (cover)"))}, "int_mat_F": "58511-90270", "int_mat_R": "58501-90300",
+    "int_roll_bar": "63201-90300", "int_roll_bar_bracket_R": "63222-90300", "int_roll_bar_bracket_L": "63232-90300", "int_roll_bar_pad": "63206-90300 (right), 63207-90300 (left), 63208-90300 (sides)", "int_roll_bar_stay_R": "63202-90300", "int_roll_bar_stay_L": "63203-90300",
+    "int_steering_wheel": "45100-60044 or 45100-60050", "int_horn_button": "45125-60012", "int_horn_switches": "45131-60022", "int_instrument_panel": "83100-60072", "int_ip_combo": "83510-60012 (oil), 83310-60013 (fuel), 83410-60013 (temperature), 83610-60022 (ammeter)",
+    "int_ip_lamps": "81810-60041", "int_ip_speedo": "83110-60062", "int_dash": "55301-90322", "int_ashtray": "74110-60010", "int_dash_fuel_label": "74559-20030", "int_dash_handles": "56409-60010", "int_dash_heater_lamp": "81930-20011", "int_dash_pad": "55404-90300",
+    "int_dash_pad_lower_R": "55405-90300", "int_dash_pad_lower_L": "55406-90300", "int_dash_pad_lower_M": "55407-90300", "int_dash_warning_lamp": "81850-60020", "int_demister_outlets": "55956-90300 (right), 55957-90300 (left)", "int_glovebox": "55501-60041", "int_radio_cover": "55461-90351", "int_lighter": "85500-20042",
+    "int_sw_choke": "78310-90310", "anc_choke_cable": "78310-90310", "int_sw_fan": "87290-60041 (switch), 55937-30032 (knob)", "int_sw_fresh": "87296-60032", "int_sw_warm": "87286-60100", "int_sw_hazard": "84332-60020 or 84332-60021 (switch)", "int_sw_lights": "84112-60010 (switch), 84111-20041 (knob)",
+    "int_sw_wiper": "84652-60010 or 84652-27010 (switch), 84651-60030 (knob)", "int_steering_column": "45205-60041 (tube), 45201-60033 (shaft)", "int_column_clamp": "45280-60060 (to 01/1977), 45280-60061 (from 01/1977)", "int_column_firewall_plate": "45291-60020",
+    "int_column_switch": "84310-21010 or 84310-60070 (switch)", "int_ignition_switch": "84450-60050 (switch), 69064-60061 (lock and key)", "int_pedals": "55106-60020 (bracket)", "int_pedal_accel": "78101-90306", "int_pedal_brake": "47101-60060", "int_pedal_clutch": "31301-60050",
+    "int_handbrake": "46120-60050", "int_handbrake_handle": "46120-60050", "int_handbrake_cable": "46410-60091 or 46410-60092", "int_heater": "87150-60036", "int_heater_duct": "87211-60031", "int_heater_duct_R": "87231-60032", "int_heater_duct_L": "87231-60102",
+    "int_heater_pipes": "87248-60102 (inlet), 87249-60102 (outlet)", "int_tunnel": "58262-90341", "int_tunnel_boot_gear": "33555-55011", "int_tunnel_boot_transfer": "36318-60010", "int_tank_cover": "77801-90300", "int_tools": "09101-60050 (tool set without the jack)", "int_jack": "09110-35011", "int_tool_roll": "09120-60050",
+    # engine bay
+    "anc_wiper_motor": "85120-90308", "anc_hose_top": "16571-61040", "anc_hose_bottom": "16571-61050 (hose), 16577-61040 (pipe)", "anc_heater_valve": "87240-60010", "anc_washer_bottle": "85330-10070 (tank), 85310-10060 (motor and pump)", "anc_horn": "86510-30100 (high), 86520-30100 (low)",
+    "anc_coil": "90919-02077 or 90919-02083", "anc_voltage_regulator": "27700-60080 or 27700-60100", "anc_air_cleaner": "17700-61020", "anc_ac_lid": "17705-61020", "anc_ac_element": "17801-61010", "anc_ac_snorkel": "17751-61020", "anc_ac_cool_air": "17882-61010", "anc_ac_hot_air": "17881-61010", "anc_ac_bracket": "17754-61010", "anc_ac_wing_nut": "90175-06026",
+    "anc_battery": "28800-30052 or 28800-30082", "anc_battery_cable_pos": "90982-01128", "anc_battery_cable_neg": "90982-02065", "anc_battery_clamp": "74404-60030", "anc_battery_tray": "74403-60011", "anc_servo": "44610-60040", "anc_servo_hose": "90445-17908", "anc_master_cylinder": "47201-60050",
+    "anc_brake_reservoir_1": "47202-60010", "anc_brake_reservoir_2": "47202-60020", "anc_clutch_master": "31410-60040", "anc_throttle_rod": "78060-90301", "anc_radiator": "16400-61020", "anc_coolant_tank": "16470-47011", "anc_fan_shroud": "16711-61032", "anc_rad_cap": "16401-41020", "anc_rad_drain": "96431-03873",
+    "anc_brake_hose_FL": "90947-02228", "anc_brake_hose_FR": "90947-02228", "anc_brake_hose_rear": "90947-02230", "anc_brake_tee": "90412-10004", "anc_brake_pipe_rear": "47329-60070, 47332-60041, 47334-60011, 47335-60011",
+    "anc_brake_pipes_front": "47311-60252, 47313-60081, 47314-60101, 47315-60172, 47315-60240, 47316-60110, 47318-60052, 47319-60052", "anc_air_bypass_valve": "17670-61010", "anc_air_pump_hoses": "17341-61010, 17342-61010, 17343-61010", "anc_vacuum_tank": "25719-61020 (tank), 89570-60010 (valve)",
+    "anc_fuel_filter": "23030-60030", "anc_fuel_hose_filter": "23820-61020", "anc_heater_blower": "87130-60033",
+    "anc_exh_downpipe": "17410-61050", "anc_exh_front_pipe": "17420-61031", "anc_exh_silencer": "17405-61021 (to 07/1977), 17405-61022 (from 07/1977)", "anc_exh_hanger_1": "17571-61030", "anc_exh_hanger_2": "17573-61010", "anc_exh_hanger_3": "17562-60080", "anc_exh_hanger_4": "17506-61010 (bracket), 17591-45020 (cushion), 17561-61010 (clamp)",
+    # engine
+    "eng_engine": "11401-61011 (cylinder block)", "eng_air_injection": "17306-61010", "eng_air_pump": "17610-61010", "eng_alternator": "27020-61012", "eng_camshaft": "13511-61010", "eng_carburettor": "21100-61023", "eng_crank_pulley": "13470-60120", "eng_crankshaft": "13401-60015", "eng_dipstick": "15301-61010 or 15301-60031",
+    "eng_distributor": "19100-61021", "eng_ht_leads": "90919-21148 or 90919-21038", "eng_egr": "25620-61021 (valve), 25681-61010 (cooler)", "eng_exhaust_manifold": "17100-61032 (with the intake manifold)", "eng_inlet_manifold": "17100-61032 (with the exhaust manifold)", "eng_hot_air_shroud": "17167-61011",
+    "eng_fan": "16361-60101 (fan), 16210-61070 (coupling), 90916-02047 (belt)", "eng_flywheel": "13405-69015", "eng_fuel_pipe": "23801-61010, 23802-61010 (to 02/1977), 23811-61010, 23812-61010 (from 02/1977)", "eng_fuel_pump": "23100-61011", "eng_head": "11101-61031", "eng_head_gasket": "11115-61010",
+    "eng_rocker_shaft": "13901-60022 (shaft), 13801-60021, 13802-60021 (rocker arms)", "eng_valve_springs": "13741-60030 (retainer)", "eng_valves": "13711-60021 (intake), 13715-61010 (exhaust)", "eng_lifting_hook_front": "12281-60030", "eng_lifting_hook_rear": "12282-61010",
+    "eng_mounts": "12361-60022 (cushion), 12311-61010 (right arm), 12315-61010 (left arm)", "eng_oil_filter": "15600-41010 (filter), 15609-61020 (bracket)", "eng_oil_pump": "15100-60014 (to 12/1976), 15100-61010 (from 12/1976)", **{f"eng_piston_{i}": "13101-61020" for i in range(1, 7)}, **{f"eng_conrod_{i}": "13201-60011" for i in range(1, 7)}, "eng_pushrods": "13781-60020", "eng_side_cover": "11203-61010",
+    "eng_spark_plugs": "90919-01050", "eng_starter": "28100-60061", "eng_starter_insulator": "17435-61011", "eng_sump": "12101-60063", "eng_tappets": "13751-61010", "eng_thermostat": "16331-61020 (housing), 16333-60070 (outlet), 90916-03014 (thermostat)", "eng_bypass_hose": "16261-60011", "eng_timing": "13521-60010 (crankshaft), 13523-60030 (camshaft)", "eng_timing_cover": "11302-60011",
+    "eng_vacuum_thermo_switch": "90925-05017 (No. 1, light blue), 90925-05041 (No. 2, brown)", "eng_vacuum_valves": "90925-01006, 90925-03033", "eng_valve_cover": "11201-61010", "eng_oil_cap": "12181-31020", "eng_pcv": "12204-51012 (valve)", "eng_water_pump": "16100-61070",
+    # driveline
+    "trn_speedo_cable": "83710-60090", "trn_propshaft_F": "37140-60090", "trn_propshaft_R": "37110-60150", **{f"trn_propshaft_{s}_{k}": c for s in "FR" for k, c in (("flange_ax", "37315-36010"), ("flange_tc", "37315-36010"), ("slip", "37302-36010"), ("uj_ax", "04371-36021"), ("uj_tc", "04371-36021"))},
+    "trn_vacuum_pipes": "36481-60060, 36482-60060, 36483-60015", "trn_vacuum_valve": "85440-60010", "trn_mount": "12371-60010 (cushion)", "trn_gearbox": "33120-60220", "trn_bellhousing": "11308-60062", "trn_lower_cover": "31104-60011", "trn_clutch_cover": "31210-60030", "trn_clutch_disc": "31250-55033 (to 02/1977), 31250-65010 (from 02/1977)",
+    "trn_clutch_release": "31231-60031 (hub), 90363-52086 (bearing), 31204-60020 (fork)", "trn_clutch_slave": "31470-60071", "trn_countershaft": "33411-60040", "trn_gear_lever": "33541-60081 (lever), 33504-60030 (knob)", "trn_lever_retainer": "33506-60010", "trn_gearcase": "33111-60032", "trn_front_retainer": "33131-60020", "trn_rear_retainer": "33141-60011",
+    "trn_mainshaft": "33321-60043 (mainshaft)", "trn_input_shaft": "33311-60041", "trn_gear_1": "33335-60010", "trn_gear_2": "33332-36012", "trn_gear_3": "33333-60020", "trn_synchro_12": "33306-36014 (ring)", "trn_synchro_34": "33362-36021 (hub), 33364-36051 (sleeve), 33368-20012 (rings)", "trn_reverse_idler": "33402-36021 (gear), 33451-36021 (shaft)",
+    "trn_top_cover": "33121-60060", "trn_shift_rails": "33211-36011, 33212-60020, 33213-60030 (forks)", "trn_transfer": "36300-60928", "trn_brake": "46520-60902 (backing plate)", "trn_brake_drum": "46501-60012", "trn_brake_shoes": "46550-60011", "trn_tc_case": "36111-60031 or 36111-60032", "trn_tc_rear_cover": "36122-60020", "trn_tc_side_cover": "36124-60010",
+    "trn_tc_top_cover": "36102-60020", "trn_tc_front_housing": "36115-60010", "trn_tc_front_output": "36234-60022 (shaft), 41204-35020 (flange)", "trn_tc_idler": "36221-60031 (gear), 36225-60020 (shaft)", "trn_tc_input_gear": "36212-60031 (input gear), 36215-60020 (power take-off gear)", "trn_tc_output": "36231-60012 (shaft)", "trn_tc_front_sleeve": "36236-60011",
+    "trn_tc_high_gear": "36203-60011", "trn_tc_low_gear": "36204-60021", "trn_tc_range_sleeve": "36235-60011", "trn_tc_shift_forks": "36312-60020 (fork), 36314-60020 (shaft)", "trn_tc_speedo": "33481-60020 (drive gear), 33403-69065 (driven gear)", "trn_tc_vacuum": "36410-60011", "trn_transfer_lever": "36322-60041 (lever), 36303-60030 (knob)",
+    # axles, springs, steering, brakes
+    "ax_steering_shaft": "45220-60011 (shaft), 45230-36010 (coupling)", "ax_shock_FL": "48511-69035", "ax_shock_FR": "48511-69035", "ax_shock_RL": "48531-69046", "ax_shock_RR": "48531-69046", "ax_steering_box": "45310-60030", "ax_drop_arm": "45411-60033", "ax_drag_link": "45440-69025", "ax_centre_arm": "45421-60021", "ax_relay_rod": "45450-60012", "ax_track_rod": "45460-69035",
+    "ax_steering_damper": "45700-60012 or 45700-60013", "ax_spring_FL": "48110-60060", "ax_spring_FR": "48110-60060", "ax_spring_RR": "48210-60120", "ax_spring_RL": "48210-60120 or 48210-60200", **{f"ax_shackle_{w}": "04481-60012 (kit)" for w in ("FL", "FR", "RL", "RR")},
+    "ax_ubolts_FL": "48473-60011 (plate)", "ax_ubolts_FR": "48473-60011 (plate)", "ax_ubolts_RR": "48046-60031 or 48046-60032 (plate)", "ax_ubolts_RL": "48047-60031 or 48047-60032 (plate)",
+    "ax_front_axle": "43110-60120 (housing)", "ax_caliper_FR": "47730-60021", "ax_caliper_FL": "47750-60021", "ax_freewheel": "43530-60012", "ax_front_diff": "41110-60015", "ax_front_diffcase": "41311-36010 (case), 41201-69049 (ring and pinion)", "ax_front_pinion": "41201-69049 (ring and pinion)", "ax_rear_diff": "41110-60015", "ax_rear_diffcase": "41311-36010 (case), 41201-69049 (ring and pinion)", "ax_rear_pinion": "41201-69049 (ring and pinion)",
+    "ax_halfshaft_FR": "43411-60020 (inner), 43405-60013 (outer)", "ax_halfshaft_FL": "43412-60020 (inner), 43405-60013 (outer)", "ax_hub": "43511-60021", "ax_disc": "43512-60011", "ax_knuckle_FR": "43211-60031", "ax_knuckle_FL": "43212-60031", "ax_spindle": "43401-60012",
+    "ax_stopper": "91651-40612",       # which bolt it is: figure 48-02
+    "ax_rear_axle": "42110-60024 (housing)", "ax_brake_RR": "47043-60010 (backing plate), 04494-60010 (shoe kit), 47550-69045, 47560-69035 (cylinders)", "ax_brake_RL": "47043-60010 (backing plate), 04494-60010 (shoe kit), 47570-69035, 47580-69035 (cylinders)", "ax_drum": "43501-60010",
+    "ax_halfshaft_RR": "42311-60022", "ax_halfshaft_RL": "42312-60012", "ax_rear_diff_cover": "42109-60020", "ax_rear_diff_cover_gasket": "42183-35010",
+}
 
 
 CODES = {
@@ -103,10 +183,15 @@ SIDES = {     # right, left
 }
 
 
-def code(key):
+def figure(key):      # the five-digit code printed in the catalogue figure
     if key[-2:] in ("_R", "_L") and key[:-2] in SIDES:
         return SIDES[key[:-2]][key[-1] == "L"]
     return CODES.get(key) or CODES.get(re.sub(r"_(FL|FR|RL|RR|L|R|M)$", "", key), "")
+
+
+def code(key):
+    own = NUMBERS.get(key) or NUMBERS.get(re.sub(r"_(FL|FR|RL|RR|L|R|M)$", "", key)) or figure(key)
+    return own if "-" in own or not own else own + " (catalog figure code)"
 
 
 def label(key, text):
@@ -177,5 +262,6 @@ WORDS = {     # more words for one part, by key
 }
 
 
-def words(key):
-    return WORDS.get(key) or WORDS.get(re.sub(r"_(FL|FR|RL|RR|L|R|M)$", "", key), "")
+def words(key):      # a figure code that the part number does not begin with is still found
+    own = WORDS.get(key) or WORDS.get(re.sub(r"_(FL|FR|RL|RR|L|R|M)$", "", key), "")
+    return " ".join(filter(None, (own, *(c for c in figure(key).split(", ") if c[:5] not in code(key)))))

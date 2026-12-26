@@ -63,8 +63,10 @@ header h1,header p,footer{text-shadow:0 0 5px var(--stage),0 0 5px var(--stage),
 dl{display:grid;grid-template-columns:minmax(76px,auto) 1fr;gap:6px 14px;margin:12px 0 0;font-size:15px}
 dt{color:var(--soft)} dd{margin:0;overflow-wrap:anywhere}
 #note{margin:12px 0 0;font-size:15px;padding-left:10px;border-left:2px solid var(--mark)}
+#info span{white-space:nowrap}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .acts .btn{flex:1 1 auto}
+#src{margin:10px 0 0;font-size:14px;color:var(--soft)}
 #kids{margin-top:12px;font-size:15px}
 #kids button{border:1px solid var(--line);background:none;border-radius:99px;padding:4px 12px;margin:0 4px 6px 0;min-height:34px;text-align:left}
 #kids button:hover{border-color:var(--soft)}
@@ -146,6 +148,7 @@ footer a{color:inherit}
     <button class="btn" id="hide">Hide</button>
     <a class="btn" id="shop" target="_blank" rel="noopener">Find it on eBay</a>
   </div>
+  <p id="src" hidden></p>
   <div id="kids"></div>
   <div class="acts"><button class="btn" id="wrong" aria-expanded="false" aria-controls="tell">Something wrong here?</button></div>
   <div id="tell" hidden>
@@ -497,14 +500,16 @@ async function start() {
       $("name").textContent = p.l;
       const rows = Object.entries(p.i_ || {}); if (p.c) rows.push([C.code, p.c]);
       $("info").replaceChildren(...rows.flatMap(([k, t]) => [el("dt", k.charAt(0) + k.slice(1).toLowerCase()), el("dd", t.charAt(0).toUpperCase() + t.slice(1))]));
+      if (p.c) $("info").lastChild.replaceChildren(...p.c.split(/(\d{5}-\d{5})/).map(t => /^\d{5}-/.test(t) ? el("span", t) : t));      // a number stays on one line
       $("info").hidden = !rows.length;
       $("note").hidden = !p.w; $("note").textContent = p.w || "";
       const open = solo && p.eTo > 0;
       $("apart").hidden = !p.kids.length; $("apart").textContent = open ? "Put together" : "Take apart";
       $("solo").textContent = solo === p ? "Show in the car" : "Show alone";
       $("hide").hidden = !!solo;
-      const num = C.byNumber && p.c.split(/[ ,]/)[0];               // a full part number finds the very part, a name only something like it
+      const num = C.byNumber && !/^\d{5}[A-Z]?[ ,]/.test(p.c) && p.c.split(/[ ,]/)[0];               // a full part number finds the very part, a name only something like it
       $("shop").href = C.shop + encodeURIComponent(num ? `${C.brand} ${num}` : C.shopwords + " " + p.l.replace(/^(Toyota|Land Cruiser|Land Rover) /, "").replace(/, (left|right|front left|front right|rear left|rear right|No\. \d)$/, "").replace(/[(),]/g, " "));
+      $("src").hidden = !num || !C.source; $("src").textContent = C.source || "";
       $("kids").replaceChildren(...p.kids.map(c => el("button", c.l, () => pick(c, !solo))));
       $("wrong").setAttribute("aria-expanded", "false"); $("tell").hidden = true; $("msg").value = notes[p.k] || "";
       $("told").innerHTML = told; $("copy").textContent = "Copy note";
@@ -615,7 +620,7 @@ async function start() {
   const split = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f'’]/g, "").split(/[^a-z0-9/.]+/).filter(Boolean).map(stem);
   const bag = t => new Set([...split(t), ...split(t.replace(/-/g, ""))]);
   const same = (car.same || []).map(([a, b]) => [split(a).join(" "), split(b).join(" ")]).sort((a, b) => b[0].length - a[0].length), vocab = new Set(same.flatMap(([a]) => a.split(" ")));
-  P.forEach(p => { p.A = bag(p.l); p.B = bag((p.up ? p.up.l + " " : "") + (p.h || "")); p.C = bag(p.c + " " + Object.entries(p.info).flat().join(" ")); for (const w of [...p.A, ...p.B]) if (w.length > 3) vocab.add(w); });
+  P.forEach(p => { p.A = bag(p.l); p.B = bag((p.up ? p.up.l + " " : "") + (p.h || "")); p.C = bag(p.c + " " + Object.entries(p.info).flat().join(" ")); p.N = p.c.toLowerCase().split(/[\s,()]+/).map(x => x.replace(/[^a-z0-9]/g, "")).filter(x => x.length > 4 && /\d{3}/.test(x)); for (const w of [...p.A, ...p.B]) if (w.length > 3) vocab.add(w); });
   function score(p, w) {
     let n = 0;
     for (const x of w) {
@@ -624,10 +629,11 @@ async function start() {
     }
     return n - (split(p.l.split(" (")[0]).join(" ") === w.join(" ") ? 1 : 0) + p.l.length * 0.01 + (p.up ? 0.7 : 0) + (split(p.l)[0].startsWith(w[0]) ? 0 : 0.6);
   }
+  const toyota = P.some(p => /^\d{5}-\d{5}/.test(p.c));
   function match(w) {
-    // Toyota: the first five digits say what a part is. Land Rover: the whole number, with or without a dealer's letter at its end
-    const num = w.join("").replace(/[^a-z0-9]/g, ""), five = !C.byNumber && w[0].match(/^(\d{5})/)?.[1], whole = C.byNumber && num.length > 4 && /\d{3}/.test(num);
-    const by = w.length > 3 ? [] : five ? P.filter(p => p.c.includes(five)) : whole ? P.filter(p => p.c.toLowerCase().split(/[^a-z0-9]+/).some(x => x.length > 4 && (x.startsWith(num) || num.startsWith(x)))) : [];
+    // the whole number, with or without a dealer's letter at its end; Toyota: a number of another year is found by its first five digits, which say what a part is
+    const num = w.join("").replace(/[^a-z0-9]/g, ""), whole = C.byNumber && w.length < 4 && num.length > 4 && /\d{3}/.test(num), five = whole && toyota && num.match(/^\d{5}/)?.[0];
+    let by = whole ? P.filter(p => p.N.some(x => x.startsWith(num) || num.startsWith(x))) : []; if (five && !by.length) by = P.filter(p => (p.c + " " + p.h).includes(five));
     const r = five || by.length ? by.map(p => [1, p]) : P.map(p => [score(p, w), p]).filter(x => x[0]);
     r.sort((x, y) => x[0] - y[0]); return (r.length && r[0][0] < 40 ? r.filter(x => x[0] < 40) : r).map(x => x[1]);
   }
