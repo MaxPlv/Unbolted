@@ -1645,7 +1645,7 @@ def build_tub():
             lens = lib.prism("k", ends(d0, d1, r0, r1), "YZ", xt + 0.0315, xt + 0.054, mat=mat, bevel=0.0012 if nm == "stop" else 0.003, bevel_seg=3)
             lib.join(f"tail_lens_{nm}_{sn}", [lens, lens_grid("k", (xt + 0.054, sy * (d0 + d1) / 2, zc), (0, 1, 0), (0, 0, 1), (d1 - d0) / 2 - 0.004, h - 0.005, mat)], asm=lc)
         lib.join(f"tail_screws_{sn}", [lib.cyl("k", (xt + 0.0535, sy * u, zc + v), (xt + 0.0562, sy * u, zc + v), 0.0040, seg=18, edge=0.0006, mat="zinc")
-                                       for u, v in ((yo - 0.0075, 0.0), (0.622, h - 0.0075), (0.622, -h + 0.0075))], asm=lc)
+                                       for u, v in ((yo - 0.0075, 0.0), (yi + 0.0075, 0.0), (0.622, h - 0.0075), (0.622, -h + 0.0075))], asm=lc)   # four 93219-94020: fig. 81-55 and photo 570388
 
         # steel guard ahead of the lamp: a flat ear on the lamp's plate, a slope round the end of the cross-member, a channel along its front
         # face and an upright flange on the side of the rail; three bolts. Shape after a photo of the part fitted and loose that an owner of a

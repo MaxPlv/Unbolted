@@ -89,6 +89,7 @@ CODES = {
     "body_spare_carrier": "51900", "int_dash": "55301", "int_dash_pad": "55404", "int_dash_pad_lower": "55492, 55493, 55494", "int_radio_cover": "55453", "int_glovebox": "55510",
     "int_dash_warning_lamp": "81850", "int_dash_heater_lamp": "81930", "int_heater": "87150", "int_tunnel": "58260", "int_mat_F": "58511", "int_mat_R": "58551",
     "int_roll_bar": "74820", "int_jack": "09110", "int_horn_switches": "45129, 45131, 45189", "ax_rear_diff_cover": "42109", "ax_rear_diff_cover_gasket": "42183",
+    "fuel_tank_sender": "83320-60050",       # not in figs. 77-51 and 83-01: a Toyota dealer lists it for the 1977 FJ40LV-KCJA (toyotapartsdeal.com)
 }
 
 
