@@ -64,6 +64,7 @@ dl{display:grid;grid-template-columns:minmax(76px,auto) 1fr;gap:6px 14px;margin:
 dt{color:var(--soft)} dd{margin:0;overflow-wrap:anywhere}
 #note{margin:12px 0 0;font-size:15px;padding-left:10px;border-left:2px solid var(--mark)}
 #info span{white-space:nowrap}
+#info b{font-weight:600;white-space:nowrap} #info small{display:block;font-size:14px;color:var(--soft)} #info div+div{margin-top:6px}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .acts .btn{flex:1 1 auto}
 #src{margin:10px 0 0;font-size:14px;color:var(--soft)}
@@ -501,7 +502,9 @@ async function start() {
       const rows = Object.entries(p.i_ || {}); if (p.c) rows.push([C.code, p.c]);
       $("info").replaceChildren(...rows.flatMap(([k, t]) => [el("dt", k.charAt(0) + k.slice(1).toLowerCase()), el("dd", t.charAt(0).toUpperCase() + t.slice(1))]));
       if (p.c) $("info").lastChild.replaceChildren(...p.c.split(/(\d{5}-\d{5})/).map(t => /^\d{5}-/.test(t) ? el("span", t) : t));      // a number stays on one line
-      $("info").hidden = !rows.length;
+      if (p.tq) $("info").append(el("dt", "Torque"), el("dd", ""));
+      if (p.tq) $("info").lastChild.append(...p.tq.map(([joint, ftlb, metric]) => { const d = el("div", joint + " "); d.append(el("b", ftlb), el("small", metric)); return d; }));
+      $("info").hidden = !rows.length && !p.tq;
       $("note").hidden = !p.w; $("note").textContent = p.w || "";
       const open = solo && p.eTo > 0;
       $("apart").hidden = !p.kids.length; $("apart").textContent = open ? "Put together" : "Take apart";
@@ -509,7 +512,7 @@ async function start() {
       $("hide").hidden = !!solo;
       const num = C.byNumber && !/^\d{5}[A-Z]?[ ,]/.test(p.c) && p.c.split(/[ ,]/)[0];               // a full part number finds the very part, a name only something like it
       $("shop").href = C.shop + encodeURIComponent(num ? `${C.brand} ${num}` : C.shopwords + " " + p.l.replace(/^(Toyota|Land Cruiser|Land Rover) /, "").replace(/, (left|right|front left|front right|rear left|rear right|No\. \d)$/, "").replace(/[(),]/g, " "));
-      $("src").hidden = !num || !C.source; $("src").textContent = C.source || "";
+      $("src").textContent = [num && C.source, p.tq && C.torque].filter(Boolean).join(" "); $("src").hidden = !$("src").textContent;
       $("kids").replaceChildren(...p.kids.map(c => el("button", c.l, () => pick(c, !solo))));
       $("wrong").setAttribute("aria-expanded", "false"); $("tell").hidden = true; $("msg").value = notes[p.k] || "";
       $("told").innerHTML = told; $("copy").textContent = "Copy note";
@@ -620,7 +623,7 @@ async function start() {
   const split = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f'’]/g, "").split(/[^a-z0-9/.]+/).filter(Boolean).map(stem);
   const bag = t => new Set([...split(t), ...split(t.replace(/-/g, ""))]);
   const same = (car.same || []).map(([a, b]) => [split(a).join(" "), split(b).join(" ")]).sort((a, b) => b[0].length - a[0].length), vocab = new Set(same.flatMap(([a]) => a.split(" ")));
-  P.forEach(p => { p.A = bag(p.l); p.B = bag((p.up ? p.up.l + " " : "") + (p.h || "")); p.C = bag(p.c + " " + Object.entries(p.info).flat().join(" ")); p.N = p.c.toLowerCase().split(/[\s,()]+/).map(x => x.replace(/[^a-z0-9]/g, "")).filter(x => x.length > 4 && /\d{3}/.test(x)); for (const w of [...p.A, ...p.B]) if (w.length > 3) vocab.add(w); });
+  P.forEach(p => { p.A = bag(p.l); p.B = bag((p.up ? p.up.l + " " : "") + (p.h || "")); if (p.tq) split("torque spec specs tightening ft lb lbs nm").forEach(w => p.B.add(w)); p.C = bag(p.c + " " + [...Object.entries(p.info), ...(p.tq || []).map(t => t[0])].flat().join(" ")); p.N = p.c.toLowerCase().split(/[\s,()]+/).map(x => x.replace(/[^a-z0-9]/g, "")).filter(x => x.length > 4 && /\d{3}/.test(x)); for (const w of [...p.A, ...p.B]) if (w.length > 3) vocab.add(w); });
   function score(p, w) {
     let n = 0;
     for (const x of w) {
@@ -671,7 +674,7 @@ async function start() {
       const {hit, note} = search(q);
       if (!hit.length) out.push(el("p", "No part with that name. Try another word, or empty the field to see all parts."));
       else if (note) out.push(el("p", note));
-      hit.slice(0, 60).forEach(p => out.push(...row(p)));
+      hit.slice(0, 100).forEach(p => out.push(...row(p)));
     } else for (const [g, t] of Object.entries(GROUPS)) { out.push(el("h2", t)); P.filter(p => !p.up && p.g === g).sort((x, y) => x.l.localeCompare(y.l)).forEach(p => out.push(...row(p, true))); }
     $("list").replaceChildren(...out); $("list").scrollTop = 0;
   }

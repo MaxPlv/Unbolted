@@ -222,6 +222,7 @@ for act in acts:
             q = n.QF
             asm.append(dict(k=n.key, l=W.label(n.key, n.label), h=W.words(n.key), g=n.group, p=kid[n.parent.key] if n.parent and n.key not in APART else -1, info=info, c=W.code(n.key), w=W.note(n.key), n=len(n.meshes), o=r4(n.c0),
                             x=r4(off.get(n.key, (0, 0, 0)) if n.key not in APART else (0, 0, 0)), d=r4(n.out) if n.out is not None else [0, 0, 1], f=r4(n.PF), q=[round(q.x, 5), round(q.y, 5), round(q.z, 5), round(q.w, 5)], s=step_of[n.key] if n.key in APART else act_i))
+            if hasattr(W, "torque") and W.torque(n.key): asm[-1]["tq"] = W.torque(n.key)
             if n.key in getattr(W, "ORDER", {}): asm[-1]["j"] = W.ORDER[n.key]
             elif hasattr(W, "PLAN") and (not n.parent or n.key in APART): asm[-1]["j"] = steps[asm[-1]["s"]].index(n.key)
 assert [x["k"] for x in asm] == keys

@@ -6,15 +6,17 @@ list has two numbers and nothing to tell them apart, both stand with "or"; where
 without a model that belong to the FJ55 wagon, and parts sold by the metre, are left out.
 CODES, SIDES: five-digit codes read from the figures of Toyota's parts catalogue for the FJ40LV-KCJA (research/fj40_audit*.md): shown where there is no full
 number, and always found by the search. A right-hand part has the odd code, its left-hand twin the next even one (53801 right fender, 53802 left).
+TORQUE: tightening torques from three Toyota books, see there.
 SAME and WORDS are what owners type into the search box instead of the names on the page."""
 import re
 
 PAGE = dict(      # the page's own words (web/page/index.html, scripts/web_site.py)
-    title="Toyota Land Cruiser FJ40 in 3D, part by part", desc="Rotate a 1977 Toyota Land Cruiser FJ40 in 3D, take it apart in {steps} steps, and click any of {parts} parts to see what it is.",
+    title="Toyota Land Cruiser FJ40 in 3D, part by part", desc="Rotate a 1977 Toyota Land Cruiser FJ40 in 3D, take it apart in {steps} steps, and click any of {parts} parts to see what it is, with Toyota part numbers and factory torque values.",
     aria="a Land Cruiser FJ40", h1="Land Cruiser FJ40, part by part", sub="1977, US market, 2F engine", full="Toyota Land Cruiser FJ40", short="FJ40", codes="part number", example="the 1977 US truck had six bolts here",
     told='<a href="https://forum.ih8mud.com/threads/1976-78-fj40-taken-apart-in-3d-what-did-i-get-wrong.1387414/" target="_blank" rel="noopener">in the IH8MUD thread</a> or <a href="https://youtu.be/hvc776yx-Ys" target="_blank" rel="noopener">under the video</a>',
     video="https://youtu.be/hvc776yx-Ys", maker="Toyota", cover="cover.jpg", cover_alt="A light blue FJ40 with its parts laid out on the floor around it",
-    js=dict(code="Part number", shop="https://www.ebay.com/sch/i.html?_nkw=", shopwords="Toyota Land Cruiser FJ40", brand="Toyota", byNumber=True, source="Part numbers are from a US dealer's list for the 1977 FJ40. Check yours before ordering."),
+    js=dict(code="Part number", shop="https://www.ebay.com/sch/i.html?_nkw=", shopwords="Toyota Land Cruiser FJ40", brand="Toyota", byNumber=True, source="Part numbers are from a US dealer's list for the 1977 FJ40. Check yours before ordering.",
+            torque="Torque values are from Toyota's 1978 service specifications and its repair manuals for the FJ40 and the 2F engine. Check the manual for your year."),
 )
 
 TERMS = [      # British names of the model -> what American owners say; order matters
@@ -204,6 +206,60 @@ def facts(key, info):
     if "Part" in out:                                     # the exhaust: its catalogue codes stand with the other codes
         CODES[key] = re.sub(r" \(.*\)$", "", out.pop("Part"))
     return out
+
+
+# Tightening torques in kg-m, the unit of the books; torque() turns them into ft-lb and N·m. Read page by page from the scans, 27 Dec 2026:
+#   A  Service Specifications for USA & Canada, 1978 (Pub. 98257), pp. 6-2 (2F engine), 13-2 and 13-3 (Land Cruiser chassis)
+#   B  Land Cruiser Chassis & Body Repair Manual, 1975-83 (Pub. 98154), pp. 13-12 and 13-13
+#   C  2F Engine Repair Manual, Aug 1980 (Pub. 36104E), p. 10-8
+# Where two books have the same joint they agree, but for the flywheel and the steering arm: there both values stand. Only joints that belong to this truck
+# are here: four-speed, semi-floating rear axle, front discs, locking hubs, not the California engine. No value was found for the shackles, the shock
+# absorbers, the steering damper, the body mounts, the seats and the roll bar. Left out because it is not clear which of our parts they mean: "thermo switch
+# at cylinder head", "transmission and transfer support" (both A), the alternator pulley (C).
+_BELL, _TC = ("To engine", 5.0, 8.0), ("To transfer case", 5.0, 8.0)                                                     # A; A B
+_LUG, _LINK, _LOCK = ("Lug nuts", 9.0, 12.0), ("Ball joint castle nuts", 5.0, 7.0), ("Wheel bearing lock nut", 8.0, 10.0)      # A; A; A B
+_ROD, _PIN = ("Rod cap nuts", 4.8, 7.6), ("Piston pin bolt", 5.4, 7.0)                                                   # A C
+_TUBE, _HOSE = ("Tube nuts", 1.3, 1.8), ("Flexible hose", 2.0, 2.7)                                                      # A
+_MANIFOLD, _FLANGE = ("Manifolds to cylinder head", 3.9, 5.1), ("Flange nut", 20, 24)                                    # A C; A B
+TORQUE = {
+    "eng_head": [("Head bolts", 11.5, 13.5)],                                                                            # A C
+    "eng_rocker_shaft": [("Supports, 10 mm bolts", 3.0, 4.5), ("Supports, 8 mm bolts", 2.0, 3.0)],                       # A C
+    "eng_exhaust_manifold": [_MANIFOLD], "eng_inlet_manifold": [_MANIFOLD],
+    "eng_camshaft": [("Thrust plate bolts", 1.0, 1.6)],                                                                  # A C
+    "eng_timing_cover": [("6 mm bolts", 0.6, 0.8), ("10 mm bolts", 1.6, 2.4)],                                           # C
+    "eng_crank_pulley": [("Pulley to crankshaft", 16.0, 20.0)],                                                          # A C
+    "eng_main_caps": [("Caps No. 1 to 3", 12.5, 15.0), ("Cap No. 4", 10.5, 13.0)],                                       # A C
+    **{f"eng_piston_{i}": [_ROD, _PIN] for i in range(1, 7)}, **{f"eng_conrod_{i}": [_ROD, _PIN] for i in range(1, 7)},
+    "eng_flywheel": [("Flywheel bolts, 1978 book", 8.1, 8.5), ("Flywheel bolts, 1980 book", 8.0, 11.0)],                 # A; C
+    "eng_sump": [("Oil pan bolts", 0.6, 1.2)],                                                                           # A C
+    "trn_gearbox": [_BELL, _TC], "trn_bellhousing": [_BELL, ("To transmission", 5.0, 8.0)],                              # A; A B
+    "trn_clutch_cover": [("To flywheel", 1.5, 2.2)], "anc_clutch_master": [("Fluid reservoir", 2.0, 3.0)],               # A
+    "trn_gearcase": [("To bell housing", 5.0, 8.0), _TC], "trn_top_cover": [("Cover bolts", 3.0, 4.5)],                  # A B
+    "trn_front_retainer": [("Retainer bolts", 1.0, 1.6)], "trn_mainshaft": [("Rear nut", 11.0, 14.0)],                   # A; A B
+    "trn_transfer": [("To transmission", 5.0, 8.0)], "trn_tc_front_output": [("Flange nut", 11.0, 14.0)],                # A B
+    "trn_brake": [("Backing plate bolts", 2.0, 3.0)], "trn_brake_drum": [("Drum nut", 11.0, 14.0)],                      # A B (A p. 13-3 and B p. 3-66 print 3.9 kg-m, but 22 ft-lb, which is 3.0)
+    "trn_propshaft_R": [("To differential", 6.0, 7.5)], "trn_propshaft_R_flange_ax": [("To differential", 6.0, 7.5)],    # A, named for the rear axle only
+    "ax_front_pinion": [_FLANGE], "ax_rear_pinion": [_FLANGE],
+    "ax_front_diffcase": [("Ring gear bolts", 10.5, 12.0)], "ax_rear_diffcase": [("Ring gear bolts", 10.5, 12.0)],       # A B
+    "ax_front_diff": [("Side bearing caps", 9.0, 11.0)], "ax_rear_diff": [("Side bearing caps", 9.0, 11.0)],             # A B
+    "ax_brake": [("Backing plate to axle housing", 4.0, 5.5)], "ax_ubolts": [("U-bolt nuts", 6.9, 9.7)],                 # A
+    **{f"wheel_{w}{n}": [_LUG] for w in ("FL", "FR", "RL", "RR") for n in ("", "_nuts")},                                # not the spare: its nuts hold it to the carrier
+    "ax_hub": [_LOCK], "ax_disc": [("Rotor to hub", 4.0, 5.5)], "ax_caliper": [("Caliper to knuckle", 7.5, 10.5)],       # A B
+    "ax_spindle": [("Spindle to knuckle", 1.5, 2.2), _LOCK], "ax_freewheel": [("Hub body nuts", 2.5, 3.5), ("Cover bolts", 0.4, 0.7)],      # B
+    "ax_knuckle": [("Steering arm, 1978 book", 6.0, 7.0), ("Steering arm, repair manual", 6.0, 7.5), ("Bearing cap", 6.0, 7.0)],            # A; B; A
+    "int_steering_wheel": [("Steering wheel nut", 3.0, 4.0)], "int_column_clamp": [("Upper bracket bolts", 1.0, 1.6)],   # A
+    "ax_steering_box": [("Box to bracket", 4.0, 5.5), ("End cover bolts", 3.0, 4.5), ("Sector shaft cover bolts", 3.0, 4.5)],               # A B
+    "ax_drop_arm": [("Pitman arm nut", 16.5, 19.5)], "ax_centre_arm": [("Bracket bolts", 4.0, 5.5)],                     # A B; A
+    "ax_drag_link": [_LINK], "ax_relay_rod": [_LINK], "ax_track_rod": [_LINK],
+    "anc_brake_pipes": [_TUBE, _HOSE], "anc_brake_pipes_front": [_TUBE], "anc_brake_pipe_rear": [_TUBE], "anc_brake_tee": [_TUBE], "anc_brake_hose_FL": [_HOSE], "anc_brake_hose_FR": [_HOSE], "anc_brake_hose_rear": [_HOSE],
+}
+
+
+def torque(key):      # [joint, "83–98 ft-lb", "113–132 N·m, 11.5–13.5 kg-m"]
+    def span(lo, hi, k, d=None):
+        d = (1 if hi * k < 15 else 0) if d is None else d
+        return f"{lo * k:.{d}f}–{hi * k:.{d}f}"
+    return [[what, span(lo, hi, 7.23301) + " ft-lb", f"{span(lo, hi, 9.80665)} N·m, {span(lo, hi, 1, 1)} kg-m"] for what, lo, hi in TORQUE.get(key) or TORQUE.get(re.sub(r"_(FL|FR|RL|RR|L|R)$", "", key), [])]
 
 
 SAME = {      # name on the page: what people type instead
