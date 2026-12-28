@@ -212,8 +212,10 @@ def facts(key, info):
 #   A  Service Specifications for USA & Canada, 1978 (Pub. 98257), pp. 6-2 (2F engine), 13-2 and 13-3 (Land Cruiser chassis)
 #   B  Land Cruiser Chassis & Body Repair Manual, 1975-83 (Pub. 98154), pp. 13-12 and 13-13
 #   C  2F Engine Repair Manual, Aug 1980 (Pub. 36104E), p. 10-8
+#   D  Land Cruiser Chassis & Body Repair Manual, Dec 1971, for 1970-74 (Pub. 98077), pp. 4-23 and 5-32: only for the springs, which A and B leave out
+#      (U-bolts are the same in A and D); the years stand on the page; found through the IH8MUD thread
 # Where two books have the same joint they agree, but for the flywheel and the steering arm: there both values stand. Only joints that belong to this truck
-# are here: four-speed, semi-floating rear axle, front discs, locking hubs, not the California engine. No value was found for the shackles, the shock
+# are here: four-speed, semi-floating rear axle, front discs, locking hubs, not the California engine. No value was found for the front shock
 # absorbers, the steering damper, the body mounts, the seats and the roll bar. Left out because it is not clear which of our parts they mean: "thermo switch
 # at cylinder head", "transmission and transfer support" (both A), the alternator pulley (C).
 _BELL, _TC = ("To engine", 5.0, 8.0), ("To transfer case", 5.0, 8.0)                                                     # A; A B
@@ -242,7 +244,9 @@ TORQUE = {
     "ax_front_pinion": [_FLANGE], "ax_rear_pinion": [_FLANGE],
     "ax_front_diffcase": [("Ring gear bolts", 10.5, 12.0)], "ax_rear_diffcase": [("Ring gear bolts", 10.5, 12.0)],       # A B
     "ax_front_diff": [("Side bearing caps", 9.0, 11.0)], "ax_rear_diff": [("Side bearing caps", 9.0, 11.0)],             # A B
-    "ax_brake": [("Backing plate to axle housing", 4.0, 5.5)], "ax_ubolts": [("U-bolt nuts", 6.9, 9.7)],                 # A
+    "ax_brake": [("Backing plate to axle housing", 4.0, 5.5)], "ax_ubolts": [("U-bolt nuts", 6.9, 9.7)],                 # A D
+    "ax_shackle": [("Shackle nuts, weight on the springs, 1971–74 book", 5.0, 8.0)],                                     # D
+    **{f"ax_shock_{w}": [("Upper and lower nuts, 1971–74 book", 3.5, 5.5)] for w in ("RL", "RR")},                       # D
     **{f"wheel_{w}{n}": [_LUG] for w in ("FL", "FR", "RL", "RR") for n in ("", "_nuts")},                                # not the spare: its nuts hold it to the carrier
     "ax_hub": [_LOCK], "ax_disc": [("Rotor to hub", 4.0, 5.5)], "ax_caliper": [("Caliper to knuckle", 7.5, 10.5)],       # A B
     "ax_spindle": [("Spindle to knuckle", 1.5, 2.2), _LOCK], "ax_freewheel": [("Hub body nuts", 2.5, 3.5), ("Cover bolts", 0.4, 0.7)],      # B
