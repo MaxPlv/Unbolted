@@ -6,7 +6,7 @@ list has two numbers and nothing to tell them apart, both stand with "or"; where
 without a model that belong to the FJ55 wagon, and parts sold by the metre, are left out.
 CODES, SIDES: five-digit codes read from the figures of Toyota's parts catalogue for the FJ40LV-KCJA (research/fj40_audit*.md): shown where there is no full
 number, and always found by the search. A right-hand part has the odd code, its left-hand twin the next even one (53801 right fender, 53802 left).
-TORQUE: tightening torques from three Toyota books, see there.
+TORQUE: tightening torques from Toyota books, see there.
 SAME and WORDS are what owners type into the search box instead of the names on the page."""
 import re
 
@@ -85,6 +85,7 @@ NOTES = {     # what is not certain is said on the page
     "eng_fan": "The parts list also has a 7-blade fan for the US truck, 16361-61010, and gives no dates.",
     "anc_fan_shroud": "The parts list has three shrouds for the US truck and gives no dates. This is the one for the larger fan.",
     **{f"ax_ubolts_{w}": "The parts list has U-bolts in several lengths, so only the number of the plate is given." for w in ("FL", "FR", "RL", "RR")},
+    **{f"ax_shackle_{w}": "Toyota's 1975–83 manual gives no torque for these nuts. With new or polyurethane bushings, an owner's advice is to use the lower value: tightened harder, the bushing can squash and bind." for w in ("FL", "FR", "RL", "RR")},
 }
 
 
@@ -214,6 +215,8 @@ def facts(key, info):
 #   C  2F Engine Repair Manual, Aug 1980 (Pub. 36104E), p. 10-8
 #   D  Land Cruiser Chassis & Body Repair Manual, Dec 1971, for 1970-74 (Pub. 98077), pp. 4-23 and 5-32: only for the springs, which A and B leave out
 #      (U-bolts are the same in A and D); the years stand on the page; found through the IH8MUD thread
+#   E  Land Cruiser Chassis & Body Repair Manual, 1958-70 (Pub. 98041), p. 8-14: only for the shackles, where nabbasi on IH8MUD goes by it. It prints
+#      20-30 ft-lb and 2.8-4.5 kg-m, but 30 ft-lb is 4.1, and the other rows of that table convert exactly, so 4.1 stands here
 # Where two books have the same joint they agree, but for the flywheel and the steering arm: there both values stand. Only joints that belong to this truck
 # are here: four-speed, semi-floating rear axle, front discs, locking hubs, not the California engine. No value was found for the front shock
 # absorbers, the steering damper, the body mounts, the seats and the roll bar. Left out because it is not clear which of our parts they mean: "thermo switch
@@ -245,7 +248,7 @@ TORQUE = {
     "ax_front_diffcase": [("Ring gear bolts", 10.5, 12.0)], "ax_rear_diffcase": [("Ring gear bolts", 10.5, 12.0)],       # A B
     "ax_front_diff": [("Side bearing caps", 9.0, 11.0)], "ax_rear_diff": [("Side bearing caps", 9.0, 11.0)],             # A B
     "ax_brake": [("Backing plate to axle housing", 4.0, 5.5)], "ax_ubolts": [("U-bolt nuts", 6.9, 9.7)],                 # A D
-    "ax_shackle": [("Shackle nuts, weight on the springs, 1971–74 book", 5.0, 8.0)],                                     # D
+    "ax_shackle": [("Shackle nuts, 1958–70 book", 2.8, 4.1), ("Shackle nuts, weight on the springs, 1971–74 book", 5.0, 8.0)],   # E; D
     **{f"ax_shock_{w}": [("Upper and lower nuts, 1971–74 book", 3.5, 5.5)] for w in ("RL", "RR")},                       # D
     **{f"wheel_{w}{n}": [_LUG] for w in ("FL", "FR", "RL", "RR") for n in ("", "_nuts")},                                # not the spare: its nuts hold it to the carrier
     "ax_hub": [_LOCK], "ax_disc": [("Rotor to hub", 4.0, 5.5)], "ax_caliper": [("Caliper to knuckle", 7.5, 10.5)],       # A B
