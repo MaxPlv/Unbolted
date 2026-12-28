@@ -9,7 +9,7 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 D = sys.argv[1]; MM = float(sys.argv[sys.argv.index("--mm") + 1]) / 1000 if "--mm" in sys.argv else 0.010
-car = json.load(open(os.path.join(D, "car.json"))); raw = gzip.open(os.path.join(D, "car.bin")).read(); P = car["parts"]
+car = json.load(open(os.path.join(D, "car.json"))); raw = gzip.open(os.path.join(D, "car.bin")).read(); P = car["parts"]; BASE = car.get("base", "chassis")      # what the car stands on to the end: the frame, or the shell of a car without one
 root = lambda i: i if P[i]["p"] < 0 else root(P[i]["p"])
 at = 0; pts, pid, owner, size = [], [], [], []; n = 0
 STEP = MM * 0.7; by = collections.defaultdict(list)
@@ -55,7 +55,7 @@ with ThreadPoolExecutor(6) as pool: E = np.unique(np.concatenate(list(pool.map(t
 E = np.stack([E >> 16, E & 65535], 1)
 order = np.argsort(L, kind="stable"); cut = np.r_[0, np.cumsum(np.bincount(L, minlength=n))]
 span = lambda i: X[order[cut[i]:cut[i + 1]]]
-held = np.array([P[root(i)]["k"] == "chassis" for i in range(len(P))])[owner]; seenf = set()
+held = np.array([P[root(i)]["k"] == BASE for i in range(len(P))])[owner]; seenf = set()
 for s in range(step.max() + 1):
     on = step >= s; e = E[on[E[:, 0]] & on[E[:, 1]]]
     k, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False)

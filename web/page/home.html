@@ -47,8 +47,8 @@ body.home{overflow:auto;height:auto;min-height:100%;display:flex;flex-direction:
   <div class="pic"><img class="whole" src="{{whole}}" width="1320" height="720" alt="3D model of the {{full}}"><picture><source media="(hover:hover)" srcset="{{bare}}"><img class="bare" src="data:," width="1320" height="720" alt=""></picture></div>
   <h2>{{full}}</h2>
   <p>{{sub}}</p>
-  <p>{{parts}} parts, {{steps}} steps down to the bare frame</p>
-  <div class="go"><a class="btn main" href="/{{car}}/" aria-label="Take the {{full}} apart">Take it apart</a><a class="btn film" href="{{video}}" target="_blank" rel="noopener" aria-label="Watch the video about the {{full}}">Watch the video</a></div>
+  <p>{{parts}} parts, {{steps}} steps down to the {{bared}}</p>
+  <div class="go"><a class="btn main" href="/{{car}}/" aria-label="Take the {{full}} apart">Take it apart</a><a class="btn film" href="{{video}}" target="_blank" rel="noopener" aria-label="{{watch}}: {{full}}">{{watch}}</a></div>
 </li>
 <!-- end -->
 </ul>

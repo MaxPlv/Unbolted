@@ -20,12 +20,13 @@ async function take() {
     await send('Page.enable'); await send('Emulation.setFocusEmulationEnabled', {enabled:true});
     await send('Emulation.setDeviceMetricsOverride', {width:W, height:H, deviceScaleFactor:1, mobile:false}); await send('Emulation.setEmulatedMedia', {features:[{name:'prefers-color-scheme', value:'light'}]});
     await send('Emulation.setDefaultBackgroundColorOverride', {color:{r:0, g:0, b:0, a:0}});
-    const data = JSON.parse(fs.readFileSync(path.join(PUB, 'assets', fs.readdirSync(path.join(PUB, 'assets')).find(f => f.startsWith(car + '.') && f.endsWith('.json'))))).parts;
-    const cut = data.find(p => p.k === 'trn_propshaft_F').s, body = data.filter(p => p.p === -1 && p.s < cut && !p.k.startsWith('bumper_')).map(p => p.k);      // what stands on the frame; the bumpers are bolted to it
+    const data = JSON.parse(fs.readFileSync(path.join(PUB, 'assets', fs.readdirSync(path.join(PUB, 'assets')).find(f => f.startsWith(car + '.') && f.endsWith('.json')))));
+    const {parts, base = 'chassis'} = data, cut = parts.find(p => p.k === (base === 'chassis' ? 'trn_propshaft_F' : 'wheel_FL')).s;
+    const body = parts.filter(p => p.p === -1 && p.s < cut && !(base === 'chassis' && p.k.startsWith('bumper_'))).map(p => p.k);      // what stands on the frame; the bumpers are bolted to it. A car without a frame: all that leaves before the wheels
     await send('Page.navigate', {url:`http://127.0.0.1:${web}/${car}/`}); await sleep(500);
     for (let i = 0; !(await js(`!!window[${JSON.stringify(car)}]`)); i++) { if (i === 100) throw Error('the page did not open'); await sleep(200); }
     await js(`document.head.insertAdjacentHTML('beforeend', '<style>html,body{background:none!important}body>*:not(#view){visibility:hidden!important}</style>')`);
-    const look = far => js(`${car}.look('chassis', ${TURN}, ${UP}, ${far}); new Promise(r => setTimeout(r, 1200)).then(() => ${car}.state().d)`);
+    const look = far => js(`${car}.look('${base}', ${TURN}, ${UP}, ${far}); new Promise(r => setTimeout(r, 1200)).then(() => ${car}.state().d)`);
     const far = AWAY / await look(1), d = await look(far);
     const shoot = async name => {
       for (let i = 0; i < 60 && (await js(`${car}.state().shots`)) < 24; i++) await sleep(200);

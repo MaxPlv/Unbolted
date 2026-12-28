@@ -8,7 +8,7 @@ Nothing is loaded from other sites. File names carry a hash of their content, so
 import argparse, hashlib, html, importlib, io, json, os, re, shutil, sys
 from PIL import Image, ImageChops
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-CARS = ("fj40", "defender")                 # in the order of the list at "/"
+CARS = ("fj40", "defender", "porsche911")                 # in the order of the list at "/"
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web"); VEN = os.path.join(ROOT, "vendor")
 ap = argparse.ArgumentParser(); ap.add_argument("--out", default=os.path.join(ROOT, "unbolted/public")); ap.add_argument("--data", action="append", default=[]); a = ap.parse_args()
 OUT, DATA = a.out, {c: os.path.join(ROOT, c) for c in CARS}; DATA.update(x.split("=", 1) for x in a.data)
@@ -36,7 +36,7 @@ app = put("app.js", js)
 face = "".join("@font-face{font-family:Barlow;font-weight:%d;font-display:swap;src:url(%s) format('woff2')}\n" % (w, put("barlow-%d.woff2" % w, rd(VEN, "barlow-latin-%d-normal.woff2" % w))) for w in (400, 500, 600))
 css = put("style.css", face + re.search(r"<style>\n(.*?)</style>", src, re.S).group(1))
 w = lambda n, t: open(os.path.join(OUT, n), "w").write(t)
-WEB = {c: importlib.import_module(c + ".webpage").PAGE for c in CARS}
+WEB = {c: dict(dict(watch="Watch the video", bared="bare frame"), **importlib.import_module(c + ".webpage").PAGE) for c in CARS}      # `watch`: a car whose video is not out yet links to the channel
 body = re.search(r"<body>.*</html>\n?", src, re.S).group(0)
 body = re.sub(r'<script type="importmap">.*?</script>\n<script type="module">\n.*?</script>', lambda m: '<script type="module" src="%s"></script>' % app, body, count=1, flags=re.S)
 
@@ -81,7 +81,7 @@ def home(count):
     t = re.sub(r"<!-- one per car.*?<!-- end -->\n", lambda m: cards, t, flags=re.S).replace("{{makers}}", makers)
     seen = [pics[c] for c in CARS if c in pics][:3]; cover = Image.new("RGB", (1200, 630), "#cfd6d6")      # the picture shown with a link to the list
     wide = 1200 // len(seen) + 160; high = wide * 720 // 1320; fade = Image.new("L", (wide, 1)); fade.putdata([min(255, x * 1800 // wide) for x in range(wide)]); fade = fade.resize((wide, high))
-    for i, x in enumerate(seen): x = x.resize((wide, high), Image.LANCZOS); cover.paste(x, (i * 1200 // len(seen) - 110, (630 - high) // 2 + 10), ImageChops.multiply(x.getchannel("A"), fade))
+    for i, x in enumerate(seen): x = x.resize((wide, high), Image.LANCZOS); cover.paste(x, (i * 1200 // len(seen) - (110 if len(seen) < 3 else 98), (630 - high) // 2 + 10), ImageChops.multiply(x.getchannel("A"), fade))
     b = io.BytesIO(); cover.save(b, "JPEG", quality=88); title, desc = re.search(r"<title>(.*?)</title>", t)[1], re.search(r'name="description" content="(.*?)"', t)[1]
     t = re.sub(r"<style>\n.*?</style>\n", lambda m: """<link rel="canonical" href="%s/">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Unbolted"><meta property="og:url" content="%s/">
@@ -91,7 +91,7 @@ def home(count):
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="%s">
 <link rel="stylesheet" href="%s">
-""" % (HOST, HOST, title, desc, HOST, put("cover_home.jpg", b.getvalue()), " and ".join(WEB[c]["full"] for c in CARS[:3]), css, own), t, count=1, flags=re.S)
+""" % (HOST, HOST, title, desc, HOST, put("cover_home.jpg", b.getvalue()), " and ".join(filter(None, (", ".join(WEB[c]["full"] for c in CARS[:3][:-1]), WEB[CARS[:3][-1]]["full"]))), css, own), t, count=1, flags=re.S)
     assert "{{" not in t, "a word is missing"; w("index.html", t)
 
 

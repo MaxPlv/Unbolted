@@ -3,7 +3,7 @@
 import json, gzip, sys, os
 import numpy as np
 D = sys.argv[1]; CELL, GAP, CLEAR = 0.05, 0.09, 0.45
-car = json.load(open(os.path.join(D, "car.json"))); raw = gzip.open(os.path.join(D, "car.bin")).read(); at = 0; P = car["parts"]
+car = json.load(open(os.path.join(D, "car.json"))); raw = gzip.open(os.path.join(D, "car.bin")).read(); at = 0; P = car["parts"]; BASE = car.get("base", "chassis")
 def rot(q, v):
     x, y, z, w = q; u = np.array([x, y, z]); t = 2 * np.cross(u, v); return v + w * t + np.cross(u, t)
 root = lambda i: i if P[i]["p"] < 0 else root(P[i]["p"])
@@ -39,7 +39,7 @@ def place(w, near, stretch):
 
 
 big = lambda w: -np.prod(np.ptp(w, axis=0) + GAP)
-order = sorted((r for r in units if P[r]["k"] != "chassis"), key=lambda r: sum(big(w) for _, w in units[r]))
+order = sorted((r for r in units if P[r]["k"] != BASE), key=lambda r: sum(big(w) for _, w in units[r]))
 for r in order:                                    # the biggest piece of a unit goes near the car, the rest of the unit around it
     heart = None
     for i, w in sorted(units[r], key=lambda t: big(t[1])):
@@ -48,7 +48,7 @@ for r in order:                                    # the biggest piece of a unit
         P[i].setdefault("f0", P[i]["f"]); f = P[i]["f0"]; P[i]["f"] = [round(f[0] + mv[0], 4), round(f[1] + mv[1], 4), f[2]]
         allp.append(w + mv)
 # the frame ends up where the car stood; its small parts lie around it
-fr = next(r for r in units if P[r]["k"] == "chassis"); heart = None
+fr = next(r for r in units if P[r]["k"] == BASE); heart = None
 for i, w in units[fr]:
     if i == fr:
         mv = mid - (w.min(0) + w.max(0)) / 2
@@ -59,7 +59,7 @@ A = np.concatenate(allp); print("units", len(order), "area %.1f m2" % area, "lay
 
 # ---- every part really lies on the floor, not only the lowest of its unit
 for i, vs in pts.items():
-    if P[i]["k"] == "chassis": continue
+    if P[i]["k"] == BASE: continue
     z = (rot(np.array(P[i]["q"]), np.concatenate(vs))[:, 2]).min() + P[i]["f"][2]
     if z > 0.006: print("  down on the floor: %s by %.0f mm" % (P[i]["k"], 1000 * z)); P[i]["f"][2] = round(P[i]["f"][2] - z + 0.003, 4)
 
@@ -90,9 +90,9 @@ W_ = np.linspace(0.04, 1, 30); GO, OUT, LIFT = ease((W_ - 0.36) / 0.46), ease(W_
 dirs = [np.array(x, float) for x in ((0, 0, 1), (0, -1, 0), (0, 1, 0), (-1, 0, 0), (1, 0, 0), (0, -0.7, 0.7), (0, 0.7, 0.7), (-0.7, 0, 0.7), (0.7, 0, 0.7), (0, 0, -1))]
 units3 = {}
 for i in skin: units3.setdefault(root(i), []).append(i)
-bad = []
+bad = []; SHORT = (0.2, 0.35, 0.6, 0.9) if BASE == "chassis" else (0.2, 0.35, 0.6, 0.9, 1.25)      # a roof that does not come off: what is in the cabin goes out through a door
 for r, ids in units3.items():
-    if P[r]["k"] == "chassis": P[r]["r"] = [0, 0, 0, 0]; continue
+    if P[r]["k"] == BASE: P[r]["r"] = [0, 0, 0, 0]; continue
     s, d0 = P[r]["s"], np.array(P[r]["d"]); d0 = d0 / np.linalg.norm(d0); own = np.zeros(NV, bool); go_ = []
     for i in ids:
         p = thin(skin[i]); c = cell(skin[i] + P[i]["o"])
@@ -103,7 +103,7 @@ for r, ids in units3.items():
         go_.append(np.stack([rot(turn(P[i]["q"], g), p) + o * (1 - g) + e * g for g in GO], 1))      # points x moments
     M = np.concatenate(go_); hitmap = (stay > s) & ~own
     if len(M) > 6000: M = M[np.random.default_rng(1).choice(len(M), 6000, False)]
-    cands = sorted(((0.5 * (1 - d @ d0) + 0.25 * l + 0.3 * h, tuple(d * l), h) for d in [d0] + dirs for l in (0.2, 0.35, 0.6, 0.9) for h in (0.25, 0.5, 0.8, 1.1, 1.5, 1.9)), key=lambda x: x[0]); best = None
+    cands = sorted(((0.5 * (1 - d @ d0) + 0.25 * l + 0.3 * h, tuple(d * l), h) for d in [d0] + dirs for l in SHORT for h in (0.25, 0.5, 0.8, 1.1, 1.5, 1.9)), key=lambda x: x[0]); best = None
     for c0, vec, h in cands:
         q = M + ((1 - GO) * OUT)[None, :, None] * np.array(vec) + (h * LIFT)[None, :, None] * np.array([0, 0, 1.0])
         c = cell(q); ok = ((c >= 0) & (c < NV)).all(-1); c = np.clip(c, 0, NV - 1); n_ = (hitmap[c[..., 0], c[..., 1], c[..., 2]] & ok).sum() + 3 * (q[..., 2] < -0.01).sum(); cost = n_ / len(M) * 40 + c0
@@ -115,6 +115,6 @@ print("ways that still touch something (share of points x moments):", bad)
 
 # ---- axle stands under the frame
 if car.get("stands") and not isinstance(car["stands"], dict):
-    k, l = car["stands"]; ch = next(i for i in pts if P[i]["k"] == "chassis"); q = skin[ch] + P[ch]["o"]
+    k, l = car["stands"]; ch = next(i for i in pts if P[i]["k"] == BASE); q = skin[ch] + P[ch]["o"]
     car["stands"] = dict(s=next(p["s"] for p in P if p["k"] == k), at=[[x, y, round(float(q[(abs(q[:, 0] - x) < 0.05) & (abs(q[:, 1] - y) < 0.04), 2].min()), 3)] for x, y in l]); print("stands", car["stands"])
 json.dump(car, open(os.path.join(D, "car.json"), "w"), separators=(",", ":"), ensure_ascii=False)
