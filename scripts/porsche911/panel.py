@@ -202,6 +202,30 @@ class Sheet:
                 res.append(L)
         return res
 
+    def weld(self, eps=5e-5):
+        """Points of the rim closer than eps become one: where two cuts meet they leave a face of no size, and its edge direction,
+        taken from rounding errors, throws the flange out as a spike."""
+        m = np.arange(len(self.V))
+        for L in self.loops():
+            for a, b in zip(L, L[1:] + L[:1]):
+                while m[a] != a:
+                    a = m[a]
+                while m[b] != b:
+                    b = m[b]
+                if a != b and np.linalg.norm(self.V[a] - self.V[b]) < eps:
+                    m[b] = a
+        while (m[m] != m).any():
+            m = m[m]
+        if (m == np.arange(len(m))).all():
+            return self
+        F = []
+        for f in self.F:
+            q = [int(m[i]) for i in f]
+            q = [u for u, w in zip(q, q[1:] + q[:1]) if u != w]
+            if len(set(q)) >= 3 and len(set(q)) == len(q):
+                F.append(q)
+        return Sheet(self.V, self.N, F).pack()
+
     def edge_dirs(self, L):
         """Направление «наружу листа» вдоль контура (в касательной плоскости)."""
         P = self.V[L]
@@ -211,23 +235,25 @@ class Sheet:
     def solid(self, name, mat, asm, thick=0.0010, flange=0.012, inner=None, flange_if=None):
         """Деталь: наружный лист, отбортовка вниз на flange, внутренний лист.
         flange_if(P) -> bool: где кромка отбортована (по умолчанию везде)."""
-        V, N, F, M = [self.V], [self.N], list(self.F), [0] * len(self.F)
+        self = self.weld()
+        S = untwist(self.V, self.F, .15 * thick)
+        V, N, F, M = [self.V], [self.N], list(S), [0] * len(S)
         n = len(self.V)
         V.append(self.V - self.N * thick)
         N.append(-self.N)
-        F += [[i + n for i in f[::-1]] for f in self.F]
-        M += [1 if inner else 0] * len(self.F)
+        F += [[i + n for i in f[::-1]] for f in S]
+        M += [1 if inner else 0] * len(S)
         k = 2 * n
         for L in self.loops():
             L = np.array(L)
             m = len(L)
             O = self.edge_dirs(L)
-            fl = np.full(m, flange)
+            fl = np.asarray(flange(self.V[L]), float) if callable(flange) else np.full(m, flange)
             if flange_if is not None:
-                fl = np.where(flange_if(self.V[L]), flange, thick * 1.01)
+                fl = np.where(flange_if(self.V[L]), fl, thick * 1.01)
             fl = np.maximum(fl, thick * 1.01)[:, None]
             a = self.V[L]
-            b = a - self.N[L] * fl
+            b, O = unfold(a, a - self.N[L] * fl, O, fl[:, 0] > 3 * thick)
             c = b - O * thick
             e = a - self.N[L] * thick - O * thick
             idx = np.arange(m)
@@ -243,6 +269,41 @@ class Sheet:
     def obj(self, name, mat, asm):
         """Лист без толщины (наклейка, тонкая плёнка)."""
         return emit(name, self.V, self.N, self.F, [mat], asm)
+
+
+def unfold(a, b, O, wide):
+    """Foot line b of a turned-in edge a. Where a stray normal at a corner makes the foot run backwards the flange would fold through itself and show as a
+    black tear: there the offsets are evened out with their neighbours."""
+    t, u = np.roll(a, -1, 0) - a, np.roll(b, -1, 0) - b
+    bad = (np.sum(t * u, 1) < 0) & wide & (np.linalg.norm(t, axis=1) > 2e-4)
+    if not bad.any():
+        return b, O
+    w = bad | np.roll(bad, 1)
+    for k in (1, 2, 3):
+        w = w | np.roll(w, 1) | np.roll(w, -1)
+    w &= wide
+    d = b - a
+    ln = np.linalg.norm(d, axis=1)
+    for _ in range(40):
+        d = np.where(w[:, None], (np.roll(d, 1, 0) + np.roll(d, -1, 0) + d) / 3, d)
+    d = np.where(w[:, None], _norm(d) * ln[:, None], d)
+    for _ in range(4):
+        O = np.where(w[:, None], _norm(np.roll(O, 1, 0) + np.roll(O, -1, 0) + O), O)
+    return a + d, O
+
+
+def untwist(V, F, tol):
+    """Twisted quads become two triangles, the same two on both sides of a sheet: otherwise its back can show through its face."""
+    out = []
+    for f in F:
+        if len(f) == 4:
+            a, b, c, d = (V[i] for i in f)
+            m = np.cross(c - a, d - b)
+            if abs(np.dot(a + c - b - d, m)) / 2 > tol * max(float(np.linalg.norm(m)), 1e-12):
+                out += [[f[0], f[1], f[2]], [f[0], f[2], f[3]]] if np.linalg.norm(c - a) < np.linalg.norm(d - b) else [[f[0], f[1], f[3]], [f[1], f[2], f[3]]]
+                continue
+        out.append(f)
+    return out
 
 
 def emit(name, V, N, F, mats_, asm, M=None):
@@ -326,17 +387,24 @@ def bead(name, line, prof, mat, asm, closed=True, smooth=45, pick=None):
             _, a, b = max(runs)
             i = np.arange(a, b) % len(m)
             P, N, O, closed = P[i], N[i], O[i], False
-    S = [[tuple(p + o * u + n * w) for u, w in prof] for p, n, o in zip(P, N, O)]
+    F = prof if callable(prof) else lambda p, n, o: prof                    # контур может меняться вдоль линии
+    S = [[tuple(p + o * u + n * w) for u, w in F(p, n, o)] for p, n, o in zip(P, N, O)]
     if closed:
-        import bmesh
-        bm = bmesh.new()
-        R = [[bm.verts.new(q) for q in s] for s in S]
-        k = len(prof)
-        for A, B in zip(R, R[1:] + R[:1]):
-            for j in range(k):
-                bm.faces.new((A[j], A[(j + 1) % k], B[(j + 1) % k], B[j]))
-        return lib.obj_from_bm(name, bm, mat=mat, asm=asm, smooth=smooth)
+        return strip(name, S, mat, asm, smooth)
     return lib.loft(name, S, mat=mat, asm=asm, smooth=smooth)
+
+
+def strip(name, S, mat, asm, smooth=45):
+    """Closed ring of sections S (each the same number of 3D points)."""
+    import bmesh
+    from carkit import lib
+    bm = bmesh.new()
+    R = [[bm.verts.new(q) for q in s] for s in S]
+    k = len(S[0])
+    for A, B in zip(R, R[1:] + R[:1]):
+        for j in range(k):
+            bm.faces.new((A[j], A[(j + 1) % k], B[(j + 1) % k], B[j]))
+    return lib.obj_from_bm(name, bm, mat=mat, asm=asm, smooth=smooth)
 
 
 def oval(a, b, n=12, o=0.0, h=0.0):
@@ -426,3 +494,173 @@ def grow(f, d):
 def half(axis, v, keep=1):
     """keep=1: оставить координату больше v."""
     return lambda P: (v - P[:, axis]) * keep
+
+
+def score(sh, f, only=None):
+    """The same sheet with an extra line of points along f = 0 (f in metres). only: numbers of the cells to divide; the others get the points on their edges."""
+    d = f(sh.V)
+    d = np.where(np.abs(d) < 2e-5, 0.0, d)
+    V, N, cache = [sh.V], [sh.N], {}
+    n = len(sh.V)
+    cells = range(len(sh.F)) if only is None else only
+    for k in cells:
+        g = sh.F[k]
+        if d[g].min() < 0 < d[g].max():
+            for a, b in zip(g, g[1:] + g[:1]):
+                e = (min(a, b), max(a, b))
+                if d[a] * d[b] < 0 and e not in cache:
+                    t = d[e[0]] / (d[e[0]] - d[e[1]])
+                    cache[e] = n + len(cache)
+                    V.append((sh.V[e[0]] + (sh.V[e[1]] - sh.V[e[0]]) * t)[None])
+                    N.append(_norm((sh.N[e[0]] * (1 - t) + sh.N[e[1]] * t)[None]))
+    div = set(cells)
+    F = []
+    for k, g in enumerate(sh.F):
+        q = []
+        for a, b in zip(g, g[1:] + g[:1]):
+            q.append(a)
+            m = cache.get((min(a, b), max(a, b)))
+            if m is not None:
+                q.append(m)
+        on = [i for i, p in enumerate(q) if p >= n or d[p] == 0]
+        if k in div and len(on) == 2 and d[g].min() < 0 < d[g].max():
+            i, j = on
+            F += [q[i:j + 1], q[j:] + q[:i + 1]]
+        else:
+            F.append(q)
+    return Sheet(np.vstack(V), np.vstack(N), F)
+
+
+def punch(sh, holes, plane="XZ", where=None):
+    """Small holes in a sheet whose cells are as large as the holes: the cells round each one are taken out and rebuilt as a ring of triangles.
+
+    holes: (x, z, diameter) or a closed outline [(x, z), ...] that is star-shaped round its centre."""
+    ax = AX[plane]
+    O = []
+    for h in holes:
+        if np.ndim(h[0]) == 0:
+            t = np.linspace(0, 2 * np.pi, 33)[:-1]
+            O.append(np.array([h[0], h[1]]) + np.column_stack([np.cos(t), np.sin(t)]) * h[2] / 2)
+        else:
+            O.append(np.array(h, float))
+    C = [q.mean(0) for q in O]
+    lim = where or (lambda P: np.ones(len(P), bool))
+    # a line of points half way between neighbours keeps their rings apart
+    for a in range(len(O)):
+        for b in range(a):
+            d, m = C[a] - C[b], (O[a][np.argmin(np.hypot(*(O[a] - C[b]).T))] + O[b][np.argmin(np.hypot(*(O[b] - C[a]).T))]) / 2
+            if np.hypot(*d) < .050:
+                near = lim(sh.V) & (np.hypot(sh.V[:, ax[0]] - m[0], sh.V[:, ax[1]] - m[1]) < .060)
+                k = [f for f, g in enumerate(sh.F) if near[g].all()]
+                sh = score(sh, lambda P, d=d / np.hypot(*d), m=m: (P[:, list(ax)] - m) @ d, k)
+    for q, c in zip(O, C):
+        U = sh.V[:, list(ax)]
+        ok = lim(sh.V)
+        rad = np.hypot(*(q - c).T).max()
+        hit = [f for f, g in enumerate(sh.F) if ok[g].all() and np.hypot(*(U[g].mean(0) - c)) < rad + .06 and _touch(U[g], q)]
+        if not hit:
+            print("punch: nothing at", c.round(4))
+            continue
+        side = {}
+        for f in [f for f, g in enumerate(sh.F) if np.hypot(*(U[g].mean(0) - c)) < rad + .10 and ok[g].all()]:
+            g = sh.F[f]
+            for a, b in zip(g, g[1:] + g[:1]):
+                side[a, b] = f
+        for _ in range(12):
+            edges = {(a, b) for f in hit for a, b in zip(sh.F[f], sh.F[f][1:] + sh.F[f][:1])}
+            nxt = {a: b for a, b in edges if (b, a) not in edges}
+            loop = [next(iter(nxt))]
+            while nxt[loop[-1]] != loop[0] and len(loop) <= len(nxt):
+                loop.append(nxt[loop[-1]])
+            L = U[loop]
+            ang = np.unwrap(np.arctan2(L[:, 1] - c[1], L[:, 0] - c[0]))
+            turn = np.sign(ang[-1] - ang[0])
+            st = np.diff(np.append(ang, ang[0] + turn * 2 * np.pi)) * turn
+            # where the border folds back the next cell goes too
+            more = {side.get((loop[(k + 1) % len(loop)], loop[k])) for k in np.where(st < 1e-3)[0]} - {None} - set(hit)
+            if not more:
+                break
+            hit += list(more)
+        if len(loop) != len(nxt) or st.min() < -1e-6:
+            print("punch: the ring at", c.round(4), "is not clean", len(loop), len(nxt), st.min().round(4))
+        if np.sign(_area(q)) != turn:
+            q = q[::-1]
+        # height and normal of the outline from the cells that were taken out
+        n0 = len(sh.V)
+        v, n = np.array([_on(sh, [sh.F[f] for f in hit], U, p) for p in q]).transpose(1, 0, 2)
+        qa = np.arctan2(q[:, 1] - c[1], q[:, 0] - c[0])
+        k0 = int(np.argmin(np.abs((qa - ang[0] + np.pi) % (2 * np.pi) - np.pi)))
+        qi = np.roll(np.arange(len(q)), -k0)
+        qa = ((np.unwrap(qa[qi]) - ang[0]) * turn + np.pi) % (2 * np.pi) - np.pi if len(q) == 1 else (np.unwrap(qa[qi]) - qa[qi][0]) * turn + ((qa[qi][0] - ang[0] + np.pi) % (2 * np.pi) - np.pi) * turn
+        la = (ang - ang[0]) * turn
+        la, qa = np.append(la, 2 * np.pi), np.append(qa, qa[0] + 2 * np.pi)
+        a = b = 0
+        T_ = []
+        while a < len(loop) or b < len(q):
+            i0, k = loop[a % len(loop)], n0 + int(qi[b % len(q)])
+            if b >= len(q) or (a < len(loop) and la[a + 1] + la[a] <= qa[b + 1] + qa[b]):
+                T_.append([i0, loop[(a + 1) % len(loop)], k])
+                a += 1
+            else:
+                T_.append([i0, n0 + int(qi[(b + 1) % len(q)]), k])
+                b += 1
+        gone = set(hit)
+        sh = Sheet(np.vstack([sh.V, v]), np.vstack([sh.N, _norm(n)]), [g for f, g in enumerate(sh.F) if f not in gone] + T_).pack()
+    return sh
+
+
+def _area(q):
+    return .5 * float(np.sum(q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1]))
+
+
+def _touch(g, q):
+    """Do a convex cell and an outline meet? (separating axis over the cell's edges, then the points of one in the other)"""
+    if _area(g) < 0:
+        g = g[::-1]
+    e = np.roll(g, -1, 0) - g
+    s = e[:, None, 0] * (q[None, :, 1] - g[:, None, 1]) - e[:, None, 1] * (q[None, :, 0] - g[:, None, 0])
+    if (s >= 0).all(0).any():
+        return True
+    if (s.max(1) < 0).any():
+        return False
+    c = q.mean(0)
+    for a, b in zip(g, np.roll(g, -1, 0)):                       # an edge that runs through the outline
+        t = np.linspace(0, 1, 60)[:, None]
+        if (poly_sdf(a + (b - a) * t, q) < 2e-4).any():
+            return True
+    return bool((poly_sdf(c[None], g) < 0).any())
+
+
+def _on(sh, faces, U, p):
+    """Point and normal over p: linear in the triangle of the cells that holds it."""
+    best = None
+    for g in faces:
+        for k in range(1, len(g) - 1):
+            t = [g[0], g[k], g[k + 1]]
+            M = np.array([U[t[1]] - U[t[0]], U[t[2]] - U[t[0]]]).T
+            if abs(np.linalg.det(M)) < 1e-14:
+                continue
+            w = np.linalg.solve(M, p - U[t[0]])
+            w = np.array([1 - w.sum(), *w])
+            if best is None or w.min() > best[0]:
+                best = (w.min(), w, t)
+    w, t = best[1], best[2]
+    return w @ sh.V[t], w @ sh.N[t]
+
+
+def curved(pts, k=5):
+    """The same outline with the measured points joined by a curve instead of straight lines. Corners with a radius stay as they are."""
+    n = len(pts)
+    p = [np.array(q[:2], float) for q in pts]
+    r = [q[2] if len(q) > 2 else 0.0 for q in pts]
+    out = []
+    for i in range(n):
+        j = (i + 1) % n
+        out.append(tuple(pts[i]))
+        if max(r[i], r[j]) > .02:
+            continue
+        a = p[i] if r[i] else p[i - 1]
+        b = p[j] if r[j] else p[(j + 1) % n]
+        for t in np.linspace(0, 1, k + 1)[1:-1]:
+            out.append(tuple(.5 * (2 * p[i] + (p[j] - a) * t + (2 * a - 5 * p[i] + 4 * p[j] - b) * t * t + (3 * p[i] - a - 3 * p[j] + b) * t ** 3)))
+    return out

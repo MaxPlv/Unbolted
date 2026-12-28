@@ -1,14 +1,16 @@
-"""Porsche 911 SC (1983, USA): bumpers, aprons, spoiler, lamps, mouldings, wipers, mirrors' neighbours.
+"""Porsche 911 SC (1983, USA): bumpers, aprons, spoiler, lamps, mouldings, antenna, mirrors' neighbours.
 
 Catalogue sections 802-00, 802-05 (bumpers), 905-00, 905-05 (lamps), 810-00 (badges, sill mouldings), 904-00/20
-(wipers, washers). Contours: factory drawing 1979 SC [F]; everything the US car has different (bumper guards, sealed
+(antenna). Contours: factory drawing 1979 SC [F]; everything the US car has different (bumper guards, sealed
 beams, headlamp washers, turn signals in the bumper) - photos BaT-162 No 2, 4, 12, 14, 16, 18, 32 [F].
 """
 import math
 import numpy as np
+from mathutils import Vector
 from carkit import lib
 from carkit.lib import Asm
 from . import skins as K
+from . import spec as C
 from . import surface as S
 from .body import SIDES, PAINT, INNER, P3, _pt, m_line, m_sheet, hexhead, screw
 from .panel import Sheet, bead, edge_line, oval, rect, region, grow, half, union, round_poly
@@ -97,16 +99,23 @@ S_LAMP_E = FB.s_of(x=-.578)
 S_BEL_F = FB.s_of(x=-.565)
 
 
+def lean(sh):
+    """The bellows and the bumper's ends lean: 26-32 further back at the top than at the bottom (1979 side drawing, photo 233) [F]."""
+    k = np.clip((sh.V[:, 0] + .665) / .055, 0, 1)
+    sh.V = sh.V + np.stack([.174 * (sh.V[:, 2] - .4580) * k * k * (3 - 2 * k), 0 * k, 0 * k], 1)
+    return sh
+
+
 def build_front_bumper():
     a = Asm("bumper_front", "Front bumper", "body", info={"Material": "Aluminum", "Mounting": "Two impact absorbers"}, out=(-1, 0, 0))
     top = [(-.105, .5385, 0), (-.050, .5320, .010), (-.0185, .5170, .016), (0, .4960, .014), (0, .4838, .0015), (-.0200, .4830, .002)]
     # niche for the moulding and the turn signals 62 high [F photos 4, 16]: a dark slit shows under the moulding
     bot = [(-.0200, .4215, .002), (0, .4207, .0015), (0, .4145, .008), (-.012, .4015, .012), (-.034, .3930, .010), (-.100, .3860, 0)]
-    sk = FB.sweep(sec_(top + bot), -S_BEL_F, S_BEL_F)
+    sk = lean(FB.sweep(sec_(top + bot), -S_BEL_F, S_BEL_F))
     sk.solid("bumper_f_skin", PAINT, a, thick=.0025, flange=.0026, inner=INNER)
     # rubber lip between the bumper and the body, all along the top (802-00/41) [F photo 32]
     b = Asm("bumper_front_seal", "Front bumper seal strip", "body", parent=a, out=(-.8, 0, .5))
-    FB.sweep(sec_([(-.140, .5405), (-.075, .5405), (-.0560, .5375), (-.0545, .5345)], .004), -S_BEL_F, S_BEL_F).solid(
+    lean(FB.sweep(sec_([(-.140, .5405), (-.075, .5405), (-.0560, .5375), (-.0545, .5345)], .004), -S_BEL_F, S_BEL_F)).solid(
         "bumper_f_seal", "rubber", b, thick=.0025, flange=.0026)
     # protective moulding 802-00/5: L1148 x 50, insert 6
     m = Asm("moulding_front", "Front bumper moulding", "body", parent=a, out=(-1, 0, 0))
@@ -123,21 +132,21 @@ def build_front_bumper():
         lens = sec_([(-.0170, .4818), (.0010, .4815, .002), (.0045, .4790, .003), (.0055, .4530, .02), (.0045, .4265, .003), (.0010, .4238, .002), (-.0170, .4235)])
         sm = FB.s_of(y=.722)
         for k, (u, w) in enumerate(((S_LAMP, sm - .0012), (sm + .0012, S_LAMP_E))):
-            q = FB.sweep(lens, u, w, .006)
+            q = lean(FB.sweep(lens, u, w, .006))
             (q if s > 0 else q.mirror()).solid(f"turn_lens_{sd}{k}", "lamp_amber", t, thick=.0024, flange=.016)
             # prism ribs on the inner face
             for x in np.arange(u + .008, w - .006, .0062 if k else .0105):
-                r = FB.sweep(sec_([(.0022, .478), (.0030, .453, .02), (.0022, .428)]), x, x + .0024, .0024)
+                r = lean(FB.sweep(sec_([(.0022, .478), (.0030, .453, .02), (.0022, .428)]), x, x + .0024, .0024))
                 (r if s > 0 else r.mirror()).solid(f"turn_rib_{sd}{k}", "lamp_amber", t, thick=.0022, flange=.0023)
         for k, q in enumerate(((S_LAMP + sm) / 2, (sm + S_LAMP_E) / 2)):        # bulbs 905-00/24
             p, n = FB.at(q)
             lib.cyl(f"turn_bulb_{sd}{k}", *[(p[0] - n[0] * d, s * (p[1] - n[1] * d), .4530) for d in (.0150, .0035)], .0075 - .0025 * k, seg=16, edge=.003, mat="lamp_clear", asm=t)
-        h = FB.sweep(sec_([(-.0050, .4800), (-.0150, .4790, .004), (-.0165, .4530, .01), (-.0150, .4260, .004), (-.0050, .4250)]), S_LAMP + .002, S_LAMP_E - .002)
+        h = lean(FB.sweep(sec_([(-.0050, .4784), (-.0150, .4776, .004), (-.0165, .4530, .01), (-.0150, .4274, .004), (-.0050, .4266)]), S_LAMP + .003, S_LAMP_E - .003))
         (h if s > 0 else h.mirror()).solid("turn_reflector_" + sd, "reflector", t, thick=.0015, flange=.0016)
         # rubber seal 905-00/25: the dark line round the lens
         for k, (u, w, z0, z1) in enumerate(((S_LAMP - .0012, S_LAMP_E + .0012, .4819, .4830), (S_LAMP - .0012, S_LAMP_E + .0012, .4218, .4234),
                                             (S_LAMP - .0014, S_LAMP - .0002, .4234, .4819), (S_LAMP_E + .0002, S_LAMP_E + .0014, .4234, .4819))):
-            q = FB.sweep(sec_([(-.0170, z1), (.0002, z1), (.0002, z0), (-.0170, z0)]), u, w, .006 if k < 2 else .0006)
+            q = lean(FB.sweep(sec_([(-.0170, z1), (.0002, z1), (.0002, z0), (-.0170, z0)]), u, w, .006 if k < 2 else .0006))
             (q if s > 0 else q.mirror()).solid(f"turn_seal_{sd}{k}", "rubber", t, thick=.0005, flange=.0006)
         # four screws: one at each end of the front lens and of the side marker, at half height [F photo 35]
         for k, q in enumerate((S_LAMP + .010, sm - .012, sm + .012, S_LAMP_E - .010)):
@@ -148,42 +157,47 @@ def build_front_bumper():
         w = Asm("lamp_washer_" + sd, "Headlamp washer, " + nm, "body", parent=a, out=(-.5, 0, 1))
         p, n = FB.at(FB.s_of(y=.660))
         c = np.array([p[0] - n[0] * .032, s * (p[1] - n[1] * .032), .5235])
-        lib.lathe("washer_f_base_" + sd, [(0, .004), (.0095, .004), (.0125, .0015), (.0130, -.004), (0, -.004)], origin=c, axis=(-.35, 0, 1), seg=28, mat="plastic_black", asm=w)
+        lib.lathe("washer_f_base_" + sd, [(0, .004), (.0095, .004), (.0125, .0015), (.0130, -.0003), (0, -.0003)], origin=c, axis=(-.35, s * .38, 1), seg=28, mat="plastic_black", asm=w)
         lib.loft("washer_f_jet_" + sd, [[(c[0] + x, c[1] + y * k, c[2] + z) for y, z in ((-.007, .003), (.007, .003), (.005, .012), (-.005, .012))]
                                         for x, k in ((-.004, .7), (.008, 1.0))], mat="plastic_black", asm=w)
         lib.cyl("washer_f_hole_" + sd, (c[0] + .0075, c[1], c[2] + .0080), (c[0] + .0090, c[1], c[2] + .0080), .0014, seg=10, mat="steel", asm=w)
-        lib.tube("washer_f_carrier_" + sd, [(c[0], c[1], c[2] - .003), (c[0] + .01, c[1], c[2] - .035), (c[0] + .06, c[1], c[2] - .045)], .008, mat="plastic_black", asm=w)
+        lib.tube("washer_f_carrier_" + sd, [(c[0], c[1], c[2] - .0008), (c[0] + .01, c[1], c[2] - .035), (c[0] + .038, c[1], c[2] - .045), (c[0] + .06, c[1], c[2] - .045)], .008, mat="plastic_black", asm=w)
+        d = np.array([.01, 0, -.0342]) / math.hypot(.01, .0342)
+        lib.ring("washer_f_carrier_%s_pass" % sd, tuple(c + d * .0010), tuple(c + d * .0125), .0090, .0081, seg=28, mat="plastic_black", asm=w, bevel=0)      # the opening in the bumper
     # impact absorbers 802-00/13..19: pipe, absorber, stop, supporting bow
     for sd, s, nm in SIDES:
         d = Asm("absorber_front_" + sd, "Front impact absorber, " + nm, "body", parent=a, out=(-.4, 0, -.3))
-        y, z = .460 * s, .4560        # outside the luggage compartment: its bracket 911 501 149/150 is welded to the inner fender [E]
+        y, z = C.Y_ABSORBER * s, .4560        # outside the luggage compartment: its bracket 911 501 149/150 is welded to the inner fender [E]
         lib.cyl("absorber_f_pipe_" + sd, (-.845, y, z), (-.660, y, z), .0230, seg=28, edge=.002, mat="steel_dark", asm=d)
-        lib.cyl("absorber_f_body_" + sd, (-.690, y, z), (-.445, y, z), .0275, seg=28, edge=.002, mat="zinc", asm=d)
+        lib.cyl("absorber_f_body_" + sd, (-.690, y, z), (-.450, y, z), .0275, seg=28, edge=.002, mat="zinc", asm=d)
         lib.cyl("absorber_f_stop_" + sd, (-.697, y, z), (-.689, y, z), .0325, seg=28, edge=.001, mat="rubber", asm=d)
-        lib.box("absorber_f_plate_" + sd, -.852, -.845, y - .049, y + .049, z - .024, z + .024, mat="steel_dark", asm=d, bevel=.002)
-        for u in (-.034, .034):
-            hexhead(f"absorber_f_nut_{sd}{u:+.2f}", (-.845, y + u, z), (1, 0, 0), .017, d, washer=.0105, h=.008)
-        lib.box("absorber_f_bow_" + sd, -.560, -.520, y - .051, y + .051, z - .034, z - .029, mat="steel_dark", asm=d, bevel=.001)
-        for u in (-.042, .042):
-            hexhead(f"absorber_f_bolt_{sd}{u:+.2f}", (-.540, y + u, z - .034), (0, 0, -1), .013, d, washer=.008)
+        lib.box("absorber_f_plate_" + sd, -.8490, -.8440, y - .042, y + .042, z - .024, z + .024, mat="steel_dark", asm=d, bevel=.002)
+        for u in (-.0325, .0325):
+            hexhead(f"absorber_f_nut_{sd}{u:+.2f}", (-.8440, y + u, z), (1, 0, 0), .017, d, washer=.0088, h=.008)
+        lib.box("absorber_f_bow_" + sd, -.588, -.492, y - .024, y + .024, z - .034, z - .029, mat="steel_dark", asm=d, bevel=.001)
+        for u in (-.036, .036):
+            hexhead(f"absorber_f_bolt_{sd}{u:+.2f}", (-.540 + u, y, z - .034), (0, 0, -1), .013, d, washer=.008)
     return a
 
 
 def bellows(P, s0, s1, z0, z1, folds, s, name, asm):
     """802-00/46, 802-05/15: rubber accordion between the bumper's end and the body."""
     L = s1 - s0
-    wv = lambda q: .0080 * np.abs(np.sin(np.pi * folds * (q - s0) / L)) ** .7 - .006                    # noqa: E731
+    e = .0235 if P is FB else 0                             # flat ends of the front ones, 23 wide [F BaT-162 no. 233]
+    wv = lambda q: np.where((q - s0 > e) & (s1 - q > e), .0080 * np.abs(np.sin(np.pi * folds * np.clip((q - s0 - e) / (L - 2 * e), 0, 1))) ** .7 - .006, -.003)      # noqa: E731
     c = (z0 + z1) / 2
     sh = P.sweep(sec_([(-.075, z1), (-.014, z1, .008), (.004, z1 - .016, .014), (.004, z0 + .018, .014), (-.016, z0, .010), (-.075, z0)], .01), s0, s1, L / folds / 10, wv)
     del c
+    fit = lean if P is FB else lambda q: q                                                              # noqa: E731
+    sh = fit(sh)
     (sh if s > 0 else sh.mirror()).solid(name, "rubber", asm, thick=.0025, flange=.0026)
     # end flanges
-    for k, (u, w) in enumerate(((s0 - .004, s0 + .003), (s1 - .003, s1 + (.010 if P is RB else .004)))):
-        f = P.sweep(sec_([(-.07, z1 + .001), (-.016, z1 + .001, .008), (-.0005, z1 - .016, .012), (-.0005, z0 + .018, .012), (-.018, z0 - .001, .010), (-.07, z0 - .001)], .01), u, w, .0035)
+    for k, (u, w) in enumerate(((s0 - .004, s0 + max(e, .003)), (s1 - max(e, .003), s1 + (.010 if P is RB else .004)))):
+        f = fit(P.sweep(sec_([(-.07, z1 + .001), (-.016, z1 + .001, .008), (-.0005, z1 - .016, .012), (-.0005, z0 + .018, .012), (-.018, z0 - .001, .010), (-.07, z0 - .001)], .01), u, w, .0035))
         (f if s > 0 else f.mirror()).solid(f"{name}_lip{k}", "rubber", asm, thick=.002, flange=.0021)
 
 
-def ruled(top, bot, n=40, bulge=0.0, front=True, k=8):
+def ruled(top, bot, n=40, bulge=0.0, front=True, k=8, lip=0.0):
     """Sheet between two space curves (y, x, z) given on the right half; mirrored to both sides."""
     def curve(p):
         p = np.array([(q[1], q[0], q[2]) for q in p], float)
@@ -206,22 +220,25 @@ def ruled(top, bot, n=40, bulge=0.0, front=True, k=8):
     out[:, 2] = 0
     out /= np.linalg.norm(out, axis=1, keepdims=True)
     G = G + out[:, None] * (bulge * np.sin(np.pi * t))
-    return Sheet.patch(G, np.repeat(out[:, None], k, 1))
+    if lip:                                                 # rolled lower edge, turned outward
+        a = np.radians([25, 55, 85, 115, 145])[None, :, None]
+        G = np.concatenate([G, B[:, None] + out[:, None] * lip * (1 - np.cos(a)) + np.array([0, 0, -1.0]) * lip * np.sin(a)], 1)
+    return Sheet.patch(G, np.repeat(out[:, None], G.shape[1], 1))
 
 
 def build_front_lower():
     # side pieces of the front apron 802-00/51: between the bellows and the wheel arch
     R = K.skin("R")
-    pc = R.cut(K.nose_low).cut(half(0, -.4225)).cut(half(2, .3440)).without(K.arch_f)
+    pc = R.cut(K.nose_low).cut(lambda P: .174 * (P[:, 2] - .4580) - .4225 - P[:, 0]).cut(half(2, .3440)).without(K.arch_f)
     for sd, s, nm in SIDES:
         a = Asm("front_side_" + sd, "Front apron side piece, " + nm, "body", out=(-.3, s, 0))
         m_sheet(pc.cut(half(2, .5425, -1)), s).solid("front_side_skin_" + sd, PAINT, a, thick=.0011, flange=.016, inner="underseal")
         b = Asm("bellows_front_" + sd, "Front bumper bellows, " + nm, "body", out=(-.6, s, 0))
-        bellows(FB, S_BEL_F + .003, FB.s_of(x=-.4265), .3750, .5410, 8, s, "bellows_f_" + sd, b)
+        bellows(FB, S_BEL_F + .003, FB.s_of(x=-.4265), .3750, .5410, 6, s, "bellows_f_" + sd, b)
         # nuts of the bellows inside: 4 per side, M5
         for z in (.40, .44, .48, .52):
             p, n = FB.at(S_BEL_F - .010)
-            hexhead(f"bellows_f_nut_{sd}{z}", (p[0] - n[0] * .030, s * (p[1] - n[1] * .030), z), (-n[0], -s * n[1], 0), .008, b, washer=.006, h=.004)
+            hexhead(f"bellows_f_nut_{sd}{z}", (p[0] - n[0] * .030 + .174 * (z - .4580), s * (p[1] - n[1] * .030), z), (-n[0], -s * n[1], 0), .008, b, washer=.006, h=.004)
         # piping between fender and side piece 802-00/60: bead D5
         x = np.linspace(-.4200, -.2900, 16)
         P, N = zip(*[_pt(R, u, .5438) for u in x])
@@ -276,7 +293,7 @@ def build_front_lower():
         lib.cyl("fog_rubber_" + sd, (x + .060, y, z + .029), (x + .060, y, z + .040), .021, seg=24, edge=.002, mat="rubber", asm=f)
         lib.box("fog_bracket_" + sd, x + .040, x + .135, y - .022, y + .022, z + .040, z + .044, mat="plastic_black", asm=f, bevel=.001)
         hexhead("fog_nut_" + sd, (x + .060, y, z + .044), (0, 0, 1), .017, f, washer=.011, h=.008)
-        lib.tube("fog_cable_" + sd, [(x + .074, y + .02, z), (x + .095, y + .025, z + .005), (x + .120, y + .02, z + .020)], .004, mat="rubber", asm=f)
+        lib.tube("fog_cable_" + sd, [(x + .074, y - s * .02, z), (x + .095, y - s * .025, z + .005), (x + .120, y - s * .02, z + .020)], .004, mat="rubber", asm=f)
 
 
 # ------------------------------------------------------------------------------------------------ headlamps
@@ -345,7 +362,7 @@ def build_headlamps():
         lib_sheet(Go, "sealed_beam_glass_" + sd, "lamp_clear", b, np.ones_like(Go) * nb, 0)
         lib_sheet(Gi, "sealed_beam_pattern_" + sd, "lamp_clear", b, np.ones_like(Go) * -nb, 0)
         bowl = [(R0 - .002, -.002), (.080, -.018), (.068, -.036), (.050, -.052), (.028, -.062), (.010, -.065), (0, -.065), (0, -.068), (.030, -.066), (.053, -.055), (.071, -.039), (.083, -.020), (R0, -.002)]
-        lib.lathe("sealed_beam_reflector_" + sd, bowl, origin=c, axis=nb, seg=72, mat="reflector", asm=b)
+        lib.lathe("sealed_beam_reflector_" + sd, bowl, origin=c, axis=nb, seg=72, closed=True, mat="reflector", asm=b)
         lib.lathe("sealed_beam_rim_" + sd, [(R0 - .0028, .0008), (R0 - .0010, .0022), (R0 + .0002, .0006), (R0 + .0002, -.004), (R0 - .0028, -.004)], origin=c, axis=nb, seg=96, closed=True,
                   mat="lamp_clear", asm=b)
         for k in range(3):                                  # retainer screws 905-00/20, three per lamp
@@ -359,7 +376,8 @@ def build_headlamps():
         # light-grey collar seen between the beam and the painted ring [F photo 32]
         lib.lathe("headlamp_collar_" + sd, [(R0 + .0065, -.008), (R0 + .0118, -.003), (R0 + .0128, -.004), (R0 + .0128, -.020), (R0 + .0065, -.020)], origin=c, axis=nb, seg=96, closed=True,
                   mat="plastic_grey", asm=b)
-        lib.lathe("headlamp_housing_" + sd, [(.096, -.010), (.096, -.024), (.090, -.040), (.084, -.070), (.066, -.092), (.040, -.100), (0, -.100), (0, -.102), (.041, -.102), (.068, -.094),
+        # open at the back for the plug 905-00/6, closed by the dust cap 15 (lamps.py)
+        lib.lathe("headlamp_housing_" + sd, [(.096, -.010), (.096, -.024), (.090, -.040), (.084, -.070), (.066, -.092), (.040, -.100), (.0205, -.100), (.0205, -.102), (.041, -.102), (.068, -.094),
                                              (.086, -.071), (.092, -.041), (.098, -.024), (.098, -.010)], origin=c, axis=nb, seg=72, closed=True, mat="plastic_black", asm=b)
 
 
@@ -461,7 +479,7 @@ def build_rear_bumper():
     # mouldings 802-05/9: from the guard round the corner
     for sd, s, nm in SIDES:
         m = Asm("moulding_rear_" + sd, "Rear bumper moulding, " + nm, "body", parent=a, out=(.8, s, 0))
-        q = RB.sweep(sec_([(-.001, .4560), (.0070, .4555, .003), (.0135, .4490, .006), (.0150, .4270, .02), (.0135, .4050, .006), (.0070, .3985, .003), (-.001, .3980)]), RB.s_of(y=.4300), s_b - .006)
+        q = RB.sweep(sec_([(-.001, .4560), (.0070, .4555, .003), (.0135, .4490, .006), (.0150, .4270, .02), (.0135, .4050, .006), (.0070, .3985, .003), (-.001, .3980)]), RB.s_of(y=.4538), s_b - .006)
         (q if s > 0 else q.mirror()).solid("moulding_r_" + sd, "rubber_trim", m, thick=.004, flange=.008)
         screw("moulding_r_plug_" + sd, *(lambda pn: ((pn[0][0] + pn[1][0] * .0146, s * (pn[0][1] + pn[1][1] * .0146), .427), (pn[1][0], s * pn[1][1], 0)))(RB.at(RB.s_of(y=.555))), .0055, m, h=.0012)
         pn = RB.at(RB.s_of(y=.500))
@@ -472,19 +490,25 @@ def build_rear_bumper():
         bellows(RB, s_b + .003, RB.s_of(x=2.9295), .3450, .4915, 8, s, "bellows_r_" + sd, b)
         guard(sd, s, nm)
         d = Asm("absorber_rear_" + sd, "Rear impact absorber, " + nm, "body", parent=a, out=(.4, 0, -.3))
-        y, z = .430 * s, .4250
-        lib.cyl("absorber_r_pipe_" + sd, (3.285, y, z), (3.080, y, z), .0210, seg=28, edge=.002, mat="steel_dark", asm=d)
-        lib.cyl("absorber_r_body_" + sd, (3.150, y, z), (2.870, y, z), .0245, seg=28, edge=.002, mat="zinc", asm=d)
-        lib.cyl("absorber_r_stop_" + sd, (3.149, y, z), (3.157, y, z), .0325, seg=28, edge=.001, mat="rubber", asm=d)
-        lib.box("absorber_r_plate_" + sd, 3.285, 3.292, y - .048, y + .048, z - .022, z + .022, mat="steel_dark", asm=d, bevel=.002)
-        lib.box("absorber_r_bow_" + sd, 2.930, 2.961, y - .054, y + .054, z - .031, z - .026, mat="steel_dark", asm=d, bevel=.001)
-        for u in (-.044, .044):
-            hexhead(f"absorber_r_bolt_{sd}{u:+.2f}", (2.9455, y + u, z - .031), (0, 0, -1), .013, d, washer=.008)
+        # outboard of the engine bay's wall: the silencer fills the space between them, +-.49 [F BaT-165 No 300]; same height as in front [E]
+        y, z = .4960 * s, .4560
+        xb = RB.at(RB.s_of(y=.4960))[0][0] - .0035            # inner face of the bumper's skin
+        lib.cyl("absorber_r_pipe_" + sd, (xb - .009, y, z), (3.140, y, z), .0210, seg=28, edge=.002, mat="steel_dark", asm=d)
+        lib.cyl("absorber_r_body_" + sd, (xb - .062, y, z), (2.975, y, z), .0245, seg=28, edge=.002, mat="zinc", asm=d)
+        lib.cyl("absorber_r_stop_" + sd, (xb - .063, y, z), (xb - .055, y, z), .0325, seg=28, edge=.001, mat="rubber", asm=d)
+        ys = np.linspace(.4480, .5440, 13)                    # the plate follows the bumper's curve, below its rounded upper edge
+        xs = [float(RB.at(RB.s_of(y=float(v)))[0][0]) - .0066 for v in ys]
+        lib.prism("absorber_r_plate_" + sd, [(x, s * v) for x, v in zip(xs, ys)] + [(x - .007, s * v) for x, v in zip(xs[::-1], ys[::-1])], "XY", z - .034, z + .012, mat="steel_dark", asm=d, bevel=.0015)
+        lib.box("absorber_r_bow_" + sd, 2.995, 3.026, y - .046, y + .046, z - .031, z - .026, mat="steel_dark", asm=d, bevel=.001)
+        for u in (-.0335, .0335):
+            hexhead(f"absorber_r_bolt_{sd}{u:+.2f}", (3.0105, y + u, z - .031), (0, 0, -1), .013, d, washer=.008)
     # apron 802-05/2 with the cut-out for the tail pipe on the left
     p = Asm("rear_apron", "Rear apron", "body", out=(1, 0, -.4))
     ap = ruled([(0, 3.272, .3500), (.30, 3.268, .3500), (.46, 3.256, .3500), (.560, 3.230, .3500), (.630, 3.180, .3500), (.678, 3.105, .3500), (.700, 3.020, .3500), (.7120, 2.935, .3495), (.7155, 2.9033, .3495)],
-               [(0, 3.250, .2780), (.30, 3.246, .2780), (.44, 3.234, .2780), (.535, 3.207, .2760), (.600, 3.158, .2720), (.654, 3.088, .2680), (.684, 3.010, .2640), (.7030, 2.921, .2616), (.7085, 2.8823, .2610)], n=90, bulge=.006, front=False)
-    pipe = lambda P: np.maximum(np.where(P[:, 2] > .285, np.hypot(P[:, 1] + .568, P[:, 2] - .285), np.abs(P[:, 1] + .568)) - .056, 3.0 - P[:, 0])      # noqa: E731
+               [(0, 3.207, .2650), (.30, 3.203, .2650), (.44, 3.194, .2650), (.535, 3.171, .2645), (.600, 3.130, .2635), (.654, 3.067, .2625), (.684, 2.999, .2620), (.7030, 2.9175, .2614), (.7085, 2.8823, .2610)], n=90, bulge=.006, front=False, lip=.0035)
+    # cut-out: open towards the bumper joint, steep outer edge, slanting inner edge [F BaT-162 no. 12, BaT-165 nos. 29, 31]
+    hole = region([(-.6150, .3800), (-.5560, .3800), (-.5530, .3440), (-.5050, .2560), (-.5000, .2000), (-.6080, .2000), (-.6150, .3000)], "YZ", .008)
+    pipe = lambda P: np.maximum(hole(P), 3.0 - P[:, 0])      # noqa: E731
     ap.without(pipe).solid("rear_apron_skin", PAINT, p, thick=.0012, flange=.010, inner="underseal")
     # piping 802-05/3 (black bead, 5 mm) between the bumper and the apron, eight M6 screws 802-05/4 from below
     c = np.array([(0, 3.272), (.30, 3.268), (.46, 3.256), (.560, 3.230), (.630, 3.180), (.678, 3.105), (.700, 3.020), (.7155, 2.912)])
@@ -501,7 +525,7 @@ def build_rear_bumper():
     G = np.stack([np.broadcast_to(np.interp(np.abs(Y), RB.P[:, 1], RB.P[:, 0])[:, None] - .100, (50, 10)), np.broadcast_to(Y[:, None], (50, 10)), np.broadcast_to(Zs, (50, 10))], -1)
     O = np.zeros_like(G)
     O[..., 0] = -1
-    Sheet.patch(G, O).solid("heat_shield_skin", "alu", h, thick=.0008, flange=.012)
+    Sheet.patch(G, O).solid("heat_shield_skin", "alu_dull", h, thick=.0008, flange=.012)
     for k, y in enumerate(np.linspace(-.340, .340, 5)):
         hexhead(f"heat_shield_screw{k}", (float(np.interp(abs(y), RB.P[:, 1], RB.P[:, 0])) - .1008, float(y), .4680), (-1, 0, 0), .008, h, washer=.0060, h=.003)
     # seal 802-05/37 between the reflector, the lamps and the bumper: a black band seen from behind [F photo 12]
@@ -537,26 +561,73 @@ def build_rear_bumper():
 def guard(sd, s, nm):
     """802-05/21: US bumper guard, W264 at the base, 175 at the face, H212; licence light in the inner flank [F]."""
     a = Asm("guard_rear_" + sd, "Rear bumper guard, " + nm, "body", out=(1, 0, 0), info={"US version": "with license plate light"})
-    yc = .318 * s
-    secs = []
-    for x, w, z0, z1, r in ((3.268, .262, .2870, .4990, .012), (3.330, .258, .2960, .4990, .014), (3.352, .246, .3100, .4985, .018), (3.380, .212, .3340, .4970, .022), (3.398, .188, .3520, .4940, .024),
-                            (3.406, .170, .3640, .4880, .024), (3.4085, .146, .3780, .4760, .022)):
-        secs.append([(x, yc + u, v) for u, v in lib.rect2d(-w / 2, w / 2, z0, z1, r)])
-    lib.loft("guard_r_" + sd, secs, mat="rubber_trim", asm=a, smooth=50)
-    # licence plate light 905-05/5: 60 x 55 x 40, on the flank toward the plate
-    b = Asm("license_light_" + sd, "License plate light, " + nm, "body", parent=a, out=(.6, -s, 0))
-    yi = (.318 - .128) * s
-    lib.loft("license_body_" + sd, [[(3.352 + u, yi - s * d, .428 + v) for u, v in lib.rect2d(-.030 * k, .030 * k, -.0275 * k, .0275 * k, .010)] for d, k in ((-.006, 1.0), (.010, 1.0), (.017, .92))],
-             mat="chrome", asm=b, smooth=40)
-    lib.loft("license_gasket_" + sd, [[(3.352 + u, yi - s * d, .428 + v) for u, v in lib.rect2d(-.0316, .0316, -.0291, .0291, .0112)] for d in (-.0055, .0022)],
-             mat="rubber", asm=b, smooth=40)             # 905-05/6
-    lib.loft("license_lens_" + sd, [[(3.354 + u, yi - s * d, .428 + v) for u, v in lib.rect2d(-.022 * k, .022 * k, -.0165 * k, .0165 * k, .006)] for d, k in ((.016, 1.0), (.0205, 1.0), (.0225, .85))],
-             mat="lamp_clear", asm=b, smooth=40)
-    for v in (-.0215, .0215):
-        screw(f"license_screw_{sd}{v:+.2f}", (3.352, yi - s * .0165, .428 + v), (0, -s, 0), .0028, b, h=.001)
+    # The inner flank slopes, the outer one is upright; the underside runs down to the apron's edge
+    # [drawing 1979: corners 3.405/.376 and 3.231/.275; F BaT-165 No 300: face .272-.449, base .200-.452].
+    #       x      in     out    low    top    r
+    form = ((3.203, .1970, .4500, .2660, .4990, .010), (3.262, .1970, .4530, .2960, .4990, .012), (3.322, .1970, .4530, .3280, .4990, .013), (3.350, .2226, .4520, .3435, .4985, .015),
+            (3.380, .2500, .4505, .3610, .4980, .018), (3.396, .2640, .4480, .3715, .4960, .020), (3.4045, .2735, .4430, .3830, .4900, .021), (3.4085, .2840, .4330, .3960, .4790, .021))
+    skin = lambda d: [[(x - (d if x > 3.39 else 0), s * u, v) for u, v in lib.rect2d(i + d, o - d, z0 + d, z1 - d, max(r - d, .004))][::int(s)] for x, i, o, z0, z1, r in form]      # noqa: E731
+    g = lib.loft("guard_r_" + sd, skin(0), mat="rubber_trim", asm=a, smooth=50)
+    # hollow, open toward the car; its flanks are cut to the contour of bumper and apron, so both stay whole behind it
+    inn = skin(.0045)
+    inn = [[(3.170, y, z) for _, y, z in inn[0]]] + inn
+    prof = [(-.150, .5150), (-.0470, .5150), (-.0450, .4950), (-.0115, .4860), (.0010, .4685), (.0010, .3755), (-.0125, .3590), (-.040, .3500), (-.0480, .3480), (-.0740, .3080), (-.1135, .2650), (-.1200, .2500), (-.150, .2500)]
+    con = []
+    for u in np.linspace(.16, .49, 9):
+        p, n = RB.at(RB.s_of(y=u))
+        con.append([(p[0] + n[0] * d, s * (p[1] + n[1] * d), z) for d, z in prof][::int(s)])
+    lib.boolean_cut(g, [lib.loft("gi", inn, bevel=0)])
+    lib.boolean_cut(g, [lib.loft("gc", con, bevel=0)])
+    license_light(sd, s, nm, a, g)
 
 
-# ------------------------------------------------------------------------------------------------ sills, film, wipers
+def license_light(sd, s, nm, parent, guard_ob):
+    """905-05/5-9: pear-shaped lens with a dome, two screws; it lies on the sloping inner flank of the guard [figure 905-05; F No 300]."""
+    from . import kit as T
+    b = Asm("license_light_" + sd, "License plate light, " + nm, "body", parent=parent, out=(.6, -s, 0))
+    c = Vector((3.3560, s * .2281, .4430))
+    e = Vector((.7323, s * .6810, 0))                       # along the flank, to the rear
+    n = Vector((.6810, -s * .7323, 0))                      # out of the guard, toward the plate
+    up = Vector((0, 0, 1))
+    at = lambda u, v, d=0: c + e * u + up * v + n * d       # noqa: E731
+    SC = ((.0090, .0265), (.0105, -.0215))
+
+    def pear(k):
+        P = [(u + (r + k) * math.cos(q), v + (r + k) * math.sin(q)) for u, v, r in (*((*q, .0062) for q in SC), (-.0080, -.0060, .0165)) for q in np.linspace(0, 2 * math.pi, 48, endpoint=False)]
+        P = sorted(P)
+        cr = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])      # noqa: E731
+        H = []
+        for Q in (P, P[::-1]):
+            h = []
+            for q in Q:
+                while len(h) > 1 and cr(h[-2], h[-1], q) <= 1e-12:
+                    h.pop()
+                h.append(q)
+            H += h[:-1]
+        return H
+
+    D = (-.0055, -.0065)                                    # centre and radius of the dome
+    R = .0158
+    lib.boolean_cut(guard_ob, [lib.cyl("lh", at(*D, -.02), at(*D, .02), .0172, seg=40)])
+    T.pl("license_gasket_" + sd, pear(.0012), c, e, up, .0002, .0016, holes=[(*D, .0166)], n=n, mat="rubber", asm=b, bevel=0)
+    T.pl("license_body_" + sd, pear(0), c, e, up, .0016, .0026, holes=[(*D, .0120)], n=n, mat="plastic_black", asm=b, bevel=0)
+    lib.lathe("license_cup_" + sd, [(0, -.0200), (.0100, -.0200), (.0145, -.0150), (.0150, .0020), (.0138, .0020), (.0134, -.0140), (.0092, -.0186), (0, -.0186)], origin=at(*D), axis=n, seg=40, mat="zinc", asm=b)
+    lib.sphere("license_bulb_" + sd, at(*D, -.0040), .0050, seg=24, rings=14, mat="lamp_clear", asm=b)
+    lib.cyl("license_socket_" + sd, at(*D, -.0186), at(*D, -.0075), .0044, seg=20, mat="brass", asm=b)
+    h = .0128
+    q = np.linspace(0, math.pi / 2, 12)
+    out = [(R * math.sin(t), .0050 + h * math.cos(t)) for t in q]
+    lib.lathe("license_dome_" + sd, out + [(R, .0030), (R - .0014, .0030)] + [((R - .0014) * math.sin(t), .0050 + (h - .0014) * math.cos(t)) for t in q[::-1]], origin=at(*D), axis=n, seg=56, mat="lamp_clear", asm=b, smooth=50)
+    T.pl("license_lens_" + sd, pear(-.0004), c, e, up, .0027, .0050, holes=[(*D, R - .0002)], n=n, mat="lamp_clear", asm=b, bevel=.0005)
+    # the hood inside the dome keeps the light off the traffic behind; the ribbed window faces the plate
+    for k in range(4):
+        w = -.0085 + .0030 * k
+        T.pl(f"license_rib_{sd}{k}", lib.rect2d(-.0090, .0050, -.0007, .0007, .0003, 2), at(D[0], D[1] + w), e, up, .0050, .0085, n=n, mat="tape_white", asm=b, bevel=0)
+    for k, (u, v) in enumerate(SC):
+        screw(f"license_screw_{sd}{k}", tuple(at(u, v, .0050)), tuple(n), .0030, b, h=.0011)
+
+
+# ------------------------------------------------------------------------------------------------ sills, film, antenna
 def build_sides():
     R = K.skin("R")
     for sd, s, nm in SIDES:
@@ -584,59 +655,7 @@ def build_sides():
         # black stone-guard film on the front of the rear fender [F photo 16]
         f = Asm("stone_guard_" + sd, "Stone guard film, " + nm, "body", out=(0, s, 0))
         film = region(round_poly([(1.672, .329), (1.750, .419), (1.820, .504), (1.875, .582, .08), (1.922, .625, .06), (2.030, .649, .004), (2.200, .600), (2.20, .20), (1.80, .20), (1.80, .329)], 0, 8), "XZ", where=K.side)
-        m_sheet(R.cut(film).cut(half(2, .329)).without(grow(K.arch_r, .0012)).offset(.0004), s).solid("stone_film_" + sd, "film_black", f, thick=.0003, flange=.0004)
-
-
-def build_wipers():
-    B = K.skin("B")
-    a = Asm("wipers", "Windshield wipers", "body", info={"Arms": "Black, parked on the driver's side"}, out=(-.3, 0, 1))
-    glass = lambda y, x, h: (lambda pn: pn[0] + pn[1] * h)(_pt(B, x, y, "XY"))                           # noqa: E731
-    base = lambda y: float(np.interp(abs(y), [0, .2, .4, .5, .6], [.518, .530, .572, .610, .665]))        # noqa: E731
-    for k, (y0, ya, b0, b1) in enumerate(((.180, -.235, -.060, -.425), (-.190, -.470, -.270, -.618))):
-        p, n = _pt(B, .478, y0, "XY")
-        lib.lathe(f"wiper_collar{k}", [(0, .010), (.0105, .010), (.0140, .003), (.0165, .0005), (.0165, -.004), (0, -.004)], origin=p, axis=n, seg=28, mat="rubber", asm=a)
-        lib.cyl(f"wiper_shaft{k}", p + n * .008, p + n * .024, .0062, seg=20, edge=.001, mat="zinc", asm=a)
-        lib.cyl(f"wiper_cap{k}", p + n * .018, p + n * .036, .0125, seg=28, edge=.003, mat="plastic_black", asm=a)
-        q1 = glass(ya, base(ya) + .055, .0260)
-        q0 = p + n * .028
-        m = q0 + (q1 - q0) * .33 + n * .006
-        lib.loft(f"wiper_arm{k}", arm_sections([q0, q0 + (m - q0) * .5, m, q1], [.0105, .0095, .0080, .0050], [.0050, .0055, .0045, .0024], n), mat="plastic_black", asm=a, smooth=40)
-        lib.box(f"wiper_clip{k}", q1[0] - .010, q1[0] + .010, q1[1] - .016, q1[1] + .016, q1[2] - .012, q1[2] + .002, mat="plastic_black", asm=a, bevel=.002)
-        ys = np.linspace(b0, b1, 25)
-        up = np.array([glass(y, base(y) + .055, .0110) for y in ys])
-        lo = np.array([glass(y, base(y) + .055, .0022) for y in ys])
-        d = up - lo
-        lib.loft(f"wiper_rubber{k}", [[tuple(u + [.0032, 0, 0]), tuple(l + [.0008, 0, 0]), tuple(l - [.0008, 0, 0]), tuple(u - [.0032, 0, 0])] for u, l in zip(up, lo)], mat="rubber", asm=a)
-        lib.loft(f"wiper_spine{k}", [[tuple(u + e * .05 + [x, 0, 0]) for x, e in ((.0042, 0), (.0042, .3), (-.0042, .3), (-.0042, 0))] if False else
-                                     [tuple(u + [.0042, 0, 0]), tuple(u + [.0036, 0, .003]), tuple(u + [-.0036, 0, .003]), tuple(u + [-.0042, 0, 0])] for u in up], mat="plastic_black", asm=a)
-        i = [int(round(f * 24)) for f in (.18, .5, .82)]
-        c = up[12] + d[12] * 1.0
-        for j in (0, 2):
-            e = up[i[j]] + [0, 0, .003]
-            lib.tube(f"wiper_bridge{k}{j}", [c, (c + e) / 2 + d[12] * .25, e], .0028, seg=8, mat="plastic_black", asm=a)
-    for s in (-1, 1):                                       # washer jets on the cowl
-        p, n = _pt(B, .470, .300 * s, "XY")
-        lib.lathe(f"washer_jet{s}", [(0, .0060), (.0045, .0056), (.0075, .0030), (.0080, 0), (.0080, -.003), (0, -.003)], origin=p, axis=n, seg=24, mat="plastic_black", asm=a)
-        lib.sphere(f"washer_ball{s}", p + n * .0050 + np.array([.003, 0, 0]), .0022, mat="steel", asm=a)
-    b = Asm("antenna", "Antenna", "body", info={"Position": "Right front fender"}, out=(0, .3, 1))
-    p, n = _pt(K.skin("R"), .395, .690, "XY")
-    lib.lathe("antenna_base", [(0, .014), (.0062, .0140), (.0095, .0105), (.0130, .0030), (.0165, .0006), (.0165, -.002), (0, -.002)], origin=p, axis=n, seg=28, mat="plastic_black", asm=b)
-    lib.lathe("antenna_nut", [(0, .024), (.0036, .0235), (.0046, .021), (.0046, .013), (0, .013)], origin=p, axis=n, seg=20, mat="chrome", asm=b)
-    lib.cyl("antenna_rod", p + n * .022, p + n * .044, .0016, seg=10, mat="chrome", asm=b)
-    lib.sphere("antenna_tip", p + n * .045, .0030, mat="chrome", asm=b)
-
-
-def arm_sections(P, W, H, n):
-    out = []
-    P = [np.array(p, float) for p in P]
-    for i, (p, w, h) in enumerate(zip(P, W, H)):
-        t = P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]
-        t /= np.linalg.norm(t)
-        b = np.cross(n, t)
-        b /= np.linalg.norm(b)
-        m = np.cross(t, b)
-        out.append([tuple(p + b * w * x + m * h * z) for x, z in ((-1, -.6), (1, -.6), (1, .3), (.6, 1), (-.6, 1), (-1, .3))])
-    return out
+        m_sheet(R.cut(film).cut(half(2, .329)).without(grow(K.arch_r, .0012)).without(lambda P: K.torsion(P, .0400)).offset(.0004), s).solid("stone_film_" + sd, "film_black", f, thick=.0003, flange=.0004)
 
 
 def build():
@@ -646,4 +665,3 @@ def build():
     build_rear_lamps()
     build_rear_bumper()
     build_sides()
-    build_wipers()

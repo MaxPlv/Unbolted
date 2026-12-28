@@ -73,6 +73,8 @@ def _build(name, p):
     i["Base Color"].default_value = (*p["color"], 1.0)
     i["Metallic"].default_value = p.get("metallic", 0.0)
     i["Roughness"].default_value = p.get("roughness", 0.5)
+    if "spec" in p:                                   # shine of the layer under the lacquer: 0 for enamel, else lamps wash the colour out
+        i["Specular IOR Level"].default_value = p["spec"]
     if "coat" in p:
         i["Coat Weight"].default_value = p["coat"]
         i["Coat Roughness"].default_value = p.get("coat_rough", 0.05)

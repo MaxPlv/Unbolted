@@ -12,7 +12,7 @@ for why, secs in {
     "аксессуары и допоборудование дилера": "002-00 002-05 002-06 003-01",
     "краски, масла, материалы": "004-00 005-00",
     "ремкомплекты и наборы прокладок (детали уже есть в своих разделах)": "002-98 198-00 298-00 398-00 698-00 898-00 998-00",
-    "агрегат в сборе (детали — в своих разделах)": "101-00 302-00 801-00",
+    "агрегат в сборе (детали — в своих разделах)": "101-00 801-00",
     "только Turbo": "104-01 106-05 107-05 107-20 107-25 107-30 107-35 107-40 107-45 108-05 201-10 202-10 303-00 303-05 602-05 603-05 813-02 813-20 813-25 813-35",
     "только Sportomatic": "104-10 106-10",
     "только Targa / Cabrio": "801-25 801-40 804-20 805-10 807-07 810-05 811-05",
@@ -137,6 +137,13 @@ def load_sizes():
                     src = f"схема {r['section']}, ±{35 if weak else max(t for *_, t in m)} %" + (", масштаб слабый" if weak else "") + (f"; {r['note']}" if r["note"] else "")
                 if not dims:
                     continue
+            if basis == "M":                                      # only place or looks seen on a photo: the size stays the one found before
+                k = (r["section"], r["pos"], r["part"])
+                if k in out:
+                    out[k] = (*out[k][:2], f"{out[k][2]}; по фото: {dims} ({src})")
+                else:
+                    out[k] = (dims, "F", src)
+                continue
             if dims:
                 k = (r["section"], r["pos"], r["part"]) + ((r["number"],) if r.get("number") else ())      # number: only where one name covers different parts
                 out[k] = (dims, basis, src)

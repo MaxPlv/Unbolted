@@ -3,10 +3,15 @@
 Всё строится в мировых координатах. s = -1 левый борт, +1 правый; Y3(p, s) отражает точку.
 """
 import math
+import random
+
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector, Matrix
+from mathutils.bvhtree import BVHTree
 from carkit import lib, mats
+from . import plates  # noqa: F401  checked filling of flat outlines
 
 
 def Y3(p, s):
@@ -79,6 +84,86 @@ def plate(name, pts, origin, normal, up, t, r=0.0, holes=(), nseg=5, **kw):
     return ob
 
 
+def volume(ob):
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    v = abs(bm.calc_volume(signed=True))
+    bm.free()
+    return v
+
+
+def _inside(bv, p):
+    """Point inside a closed mesh: parity of crossings along three directions."""
+    n = 0
+    for d in (Vector((.577, .312, .755)), Vector((-.41, .83, .38)), Vector((.21, -.52, -.83))):
+        q, c = p.copy(), 0
+        for _ in range(64):
+            h = bv.ray_cast(q, d)
+            if h[0] is None:
+                break
+            c += 1
+            q = h[0] + d * 1e-6
+        n += c % 2
+    return n >= 2
+
+
+def _samples(me, n=36):
+    """A few points well inside a cutter."""
+    bv = BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(f.vertices) for f in me.polygons])
+    lo = [min(v.co[i] for v in me.vertices) for i in range(3)]
+    hi = [max(v.co[i] for v in me.vertices) for i in range(3)]
+    rnd, out = random.Random(7), []
+    for _ in range(n * 6):
+        p = Vector(tuple(rnd.uniform(lo[i], hi[i]) for i in range(3)))
+        if _inside(bv, p) and bv.find_nearest(p)[3] > .0004:
+            out.append(p)
+        if len(out) >= n:
+            break
+    return out
+
+
+def safe_cut(ob, cut, first="EXACT", keep=.2):
+    """boolean_cut that notices a lost body or a piece left standing: both solvers sometimes fail without a word.
+
+    keep: least share of the volume that has to stay (thin-walled housings: less than the usual fifth)."""
+    v0, room, me0 = volume(ob), sum(volume(c) for c in cut), ob.data.copy()
+    spare = [(c.name, c.data.copy()) for c in cut]
+    pts = [(nm, _samples(me)) for nm, me in spare]
+
+    def bad():
+        v = volume(ob)
+        if v < v0 - room * 1.02 - 1e-9 or v < keep * v0 or v > v0 * 1.0005:
+            return "volume"
+        bv = BVHTree.FromPolygons([w.co for w in ob.data.vertices], [tuple(f.vertices) for f in ob.data.polygons])
+        for nm, P in pts:
+            k = sum(_inside(bv, p) for p in P)
+            if k > max(1, len(P) * .06):
+                return nm
+        return ""
+
+    lib.boolean_cut(ob, cut, solver=first)
+    why = bad()
+    if why:
+        ob.data = me0
+        again = []
+        for nm, me in spare:
+            c = bpy.data.objects.new(nm, me)
+            bpy.context.scene.collection.objects.link(c)
+            again.append(c)
+        lib.boolean_cut(ob, again, solver="EXACT" if first == "MANIFOLD" else "MANIFOLD")
+        w2 = bad()
+        if w2:
+            raise RuntimeError(f"{ob.name}: the cut failed with both solvers ({why}; {w2})")
+        print("[cut] second solver used for", ob.name, why)
+
+
+def cut_each(ob, cut):
+    """safe_cut one tool at a time: with overlapping tools the sum of their volumes hides a lost piece of the body."""
+    for c in list(cut):
+        safe_cut(ob, [c])
+    return ob
+
+
 def cast(name, obs, asm, mat, voxel=.0025, it=6, cut=(), fac=.5, bevel=0.0):
     """Отливка: части сливаются в одно тело, стыки получают литейные радиусы, потом режутся обработанные места (cut)."""
     ob = lib.join(name, obs) if len(obs) > 1 else obs[0]
@@ -100,8 +185,10 @@ def cast(name, obs, asm, mat, voxel=.0025, it=6, cut=(), fac=.5, bevel=0.0):
     new.materials.append(mats.get(mat))
     new.polygons.foreach_set("material_index", [0] * len(new.polygons))
     if cut:
-        lib.boolean_cut(ob, list(cut))
+        safe_cut(ob, list(cut), "MANIFOLD")
     new = ob.data
+    if "custom_normal" in new.attributes:                   # left by the cutting tools; with them the edges of the cuts are not marked sharp
+        new.attributes.remove(new.attributes["custom_normal"])
     new.shade_smooth()
     new.set_sharp_from_angle(angle=math.radians(35))
     for a in lib.ASSEMBLIES:
@@ -184,7 +271,8 @@ def castle(name, p, d, af, asm, mat="zinc", h=.014, bore=.008, slots=6, stud=.00
         sec = [(ro * math.cos(a0 + (a1 - a0) * i / 4), ro * math.sin(a0 + (a1 - a0) * i / 4)) for i in range(5)]
         sec += [(bore * 1.02 * math.cos(a1 + (a0 - a1) * i / 4), bore * 1.02 * math.sin(a1 + (a0 - a1) * i / 4)) for i in range(5)]
         lib.loft(f"{name}_c{k}", [[tuple(q + u * x + v * y + w * z) for x, y in sec] for z in (0, h * .38)], mat=mat, asm=asm)
-    thread(name + "_stud", p + d * h * .2, p + d * (h + stud), bore, asm, mat)
+    if stud:                                                        # 0: the axle carries its own thread
+        thread(name + "_stud", p + d * h * .2, p + d * (h + stud), bore, asm, mat)
     cotter(name + "_cotter", tuple(q + w * h * .20), tuple(u), tuple(w), ro, asm)
 
 
@@ -237,3 +325,129 @@ def smooth_path(P, k=8):
 def tag(ob, asm):
     asm.add(ob)
     return ob
+
+
+def pl(name, pts, O, ex, ey, t0, t1, holes=(), r=0.0, nseg=5, n=None, **kw):
+    """Пластина в местных осях: контур pts и отверстия (u, v, радиус) в плоскости (ex, ey) от точки O, толщина от t0 до t1 по нормали."""
+    ex, ey = Vector(ex).normalized(), Vector(ey).normalized()
+    n = Vector(n).normalized() if n is not None else ex.cross(ey)
+    p2 = lib.fillet2d(pts, r, nseg) if r > 0 else [q[:2] for q in pts]
+    hs = [h if isinstance(h[0], (tuple, list)) else lib.circle2d(h[0], h[1], h[2], 20) for h in holes]
+    kw.setdefault("bevel", .0006)
+    ob = lib.prism(name, p2, "XY", t0, t1, holes=hs, **kw)
+    M = Matrix((ex, ey, n)).transposed().to_4x4()
+    M.translation = Vector(O)
+    ob.data.transform(M)
+    if M.determinant() < 0:
+        ob.data.flip_normals()
+    return ob
+
+
+def splined(name, p0, p1, r, n, asm, mat="steel_dark", depth=.0011):
+    """Шлицевой конец торсиона."""
+    u, v, w = basis(Vector(p1) - Vector(p0))
+    sec = []
+    for k in range(n * 4):
+        a = 2 * math.pi * k / (n * 4)
+        q = r if k % 4 in (0, 1) else r - depth
+        sec.append(u * q * math.cos(a) + v * q * math.sin(a))
+    lib.loft(name, [[tuple(Vector(p) + c * f) for c in sec] for p, f in ((p0, .94), (tuple(Vector(p0) + w * .0015), 1), (tuple(Vector(p1) - w * .0015), 1), (p1, .94))],
+             mat=mat, asm=asm, smooth=25)
+
+
+def bearing(name, c, axis, ri, ro, w, asm, taper=.18, n=16):
+    """Конический роликоподшипник: наружное и внутреннее кольца, ролики."""
+    c, a = Vector(c), Vector(axis).normalized()
+    m0, m1 = ri + (ro - ri) * .34, ri + (ro - ri) * .70
+    k = (ro - ri) * taper
+    lib.lathe(name + "_cup", [(m1 - k, 0), (ro - .0008, 0), (ro, .0008), (ro, w * .94), (ro - .0008, w), (m1 + k, w)], origin=c, axis=a, seg=48, closed=True,
+              mat="steel_brushed", asm=asm)
+    lib.lathe(name + "_cone", [(ri, 0), (m0 - k, 0), (m0 + k * .6, w * .92), (m0 + k * .6, w), (ri, w)], origin=c, axis=a, seg=48, closed=True, mat="steel_brushed",
+              asm=asm)
+    u, v, _ = basis(a)
+    rr = (m1 - m0) * .47
+    for i in range(n):
+        q = 2 * math.pi * i / n
+        d = u * math.cos(q) + v * math.sin(q)
+        rm = (m0 + m1) / 2
+        lib.cyl(f"{name}_roller{i}", tuple(c + d * (rm - k * .85) + a * w * .08), tuple(c + d * (rm + k * .85) + a * w * .90), rr, seg=10, mat="steel_brushed", asm=asm)
+
+
+def untangle(paths, radii, fix=(), gap=.0004, it=160, step=.0035, hold=.012):
+    """Pull hoses and leads apart until none runs through another or through the meshes named in `fix`.
+
+    paths are smoothed centre lines; the ends (length `hold`) stay where they are. Returns the new centre lines."""
+    from mathutils.bvhtree import BVHTree
+    P, W = [], []
+    for p in paths:
+        p = np.array([tuple(q) for q in p], float)
+        s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+        n = max(8, int(round(s[-1] / step)) + 1)
+        t = np.linspace(0, s[-1], n)
+        P.append(np.stack([np.interp(t, s, p[:, k]) for k in range(3)], 1))
+        W.append(np.clip((np.minimum(t, s[-1] - t) - hold * .4) / hold, 0, 1)[:, None])
+    trees = []
+    for nm in fix:
+        o = bpy.data.objects[nm]
+        trees.append(BVHTree.FromPolygons([o.matrix_world @ v.co for v in o.data.vertices], [f.vertices[:] for f in o.data.polygons]))
+    for k in range(it):
+        D = [np.zeros_like(p) for p in P]
+        bad = 0.0
+        for i in range(len(P)):
+            for j in range(i):
+                dmin = radii[i] + radii[j] + gap
+                d = P[i][:, None] - P[j][None]
+                L = np.linalg.norm(d, axis=2)
+                A, B = np.nonzero(L < dmin)
+                for a, b in zip(A, B):
+                    f = dmin - L[a, b]
+                    if L[a, b] < 2e-4:
+                        ti, tj = np.gradient(P[i], axis=0)[a], np.gradient(P[j], axis=0)[b]
+                        u = np.cross(ti, tj)
+                        u = u / (np.linalg.norm(u) + 1e-12) if np.linalg.norm(u) > 1e-9 else np.array((0, 0, 1.0))
+                    else:
+                        u = d[a, b] / L[a, b]
+                    if W[i][a] + W[j][b] > 0:
+                        bad = max(bad, f)
+                    for D_, q, m in ((D[i], a, .5), (D[j], b, -.5)):
+                        if np.linalg.norm(D_[q]) < f * .5:
+                            D_[q] = u * f * m
+            for tr in trees:
+                for a, p in enumerate(P[i]):
+                    q, n, _, L1 = tr.find_nearest(Vector(p), radii[i] + .02)
+                    if q is None:
+                        continue
+                    s = 1 if (Vector(p) - q).dot(n) > 0 else -1
+                    if s * L1 < radii[i] + gap:
+                        u = (Vector(p) - q).normalized() * s if L1 > 1e-5 else n
+                        D[i][a] += np.array(u) * (radii[i] + gap - s * L1)
+        for i, p in enumerate(P):
+            d = D[i]
+            for _ in range(3):                              # spread the push along the hose, so that it stays a smooth curve
+                e = np.vstack([d[:1], d, d[-1:]])
+                g = np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-12)
+                s = (e[:-2] + 2 * e[1:-1] + e[2:]) / 4
+                d = np.where(g > np.linalg.norm(s, axis=1, keepdims=True), d, s)
+            p += d * W[i] * .7
+            c = np.vstack([p[:1], (p[:-2] + p[2:]) / 2, p[-1:]])
+            p += (c - p) * W[i] * .10
+        if bad < 1.5e-4 and k > 8:
+            break
+    return [[Vector(q) for q in p] for p in P]
+
+
+def t_handle(key, p, n, bar, asm, stem=.0200):
+    """Pull handle 901 552 813 20 of both lid releases: slim bar on a round stem, its ends bent a little towards the car.
+
+    p: where the stem leaves its guide, n: out of it, bar: direction of the bar. Bar 50 long [F BaT-162 no. 126, 167], shape BaT-165 no. 165."""
+    p, n, b = Vector(p), Vector(n).normalized(), Vector(bar).normalized()
+    w = n.cross(b)
+    lib.lathe(f"{key}_stem", [(0, -.0040), (.0046, -.0040), (.0046, stem * .75), (.0056, stem + .0010), (.0056, stem + .0030), (0, stem + .0030)], origin=tuple(p), axis=tuple(n), seg=28, mat="plastic_black", asm=asm)
+    secs = []
+    for u in np.linspace(-1, 1, 17):
+        a = abs(u)
+        t = .0055 - .0022 * min(1, a / .85) ** 1.4 - (.0016 * ((a - .92) / .08) if a > .92 else 0)       # half thickness
+        v = .0042 - (.0016 * ((a - .92) / .08) if a > .92 else 0)
+        c = p + b * (u * .0250) + n * (stem + .0055 - .0022 * a ** 3)
+        secs.append([tuple(c + n * (t * math.copysign(abs(math.cos(x)) ** .75, math.cos(x))) + w * (v * math.copysign(abs(math.sin(x)) ** .75, math.sin(x)))) for x in np.linspace(0, 2 * math.pi, 21)[:-1]])
+    lib.loft(f"{key}_bar", secs, mat="plastic_black", asm=asm, smooth=60)

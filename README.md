@@ -25,6 +25,7 @@ CAR=defender /Applications/Blender.app/Contents/MacOS/Blender -b build/defender_
 .venv/bin/python scripts/web_pack.py web/defender
 renderq --draft /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P scripts/web_shade.py -- web/defender
 # Porsche 911 (кузов несущий: опора — BASE в scripts/porsche911/webpage_units.py, а не рама)
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P scripts/build.py -- --car porsche911 --out build/porsche911.blend   # модель, 8–18 минут
 .venv/bin/python scripts/web_codes_porsche.py   # номера деталей из сверки с каталогом -> scripts/porsche911/webpage_codes.py
 CAR=porsche911 /Applications/Blender.app/Contents/MacOS/Blender -b build/porsche911.blend --factory-startup --python-exit-code 1 -P scripts/web_export.py -- --out web/porsche911 --tris 900000 --small 50 --loose 7   # до 5 ГБ памяти; повторный запуск быстрее: упрощённые сетки хранятся в build/
 .venv/bin/python scripts/web_float.py web/porsche911
